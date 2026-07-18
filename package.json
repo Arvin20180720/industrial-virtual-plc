@@ -1,0 +1,29 @@
+{
+  "name": "@industrial-virtual-plc/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "hub.mjs",
+    "server.mjs",
+    "src",
+    "fixtures",
+    "projects.json",
+    "migration-source-manifest.json",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./hub.mjs",
+    "./single": "./server.mjs",
+    "./simulator": "./src/simulatorFactory.mjs",
+    "./fixtures/*": "./fixtures/*"
+  },
+  "scripts": {
+    "generate:demo-stations": "node scripts/generate-demo-station-fixtures.mjs",
+    "start": "node hub.mjs",
+    "start:single": "node server.mjs",
+    "install:macos": "node scripts/install-macos.mjs",
+    "uninstall:macos": "node scripts/uninstall-macos.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

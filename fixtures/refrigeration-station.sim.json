@@ -1,0 +1,483 @@
+{
+  "schemaVersion": "1.0.0",
+  "domain": "refrigeration",
+  "station": {
+    "id": "virtual-refrigeration-station-demo-001",
+    "name": "五机制冷站示范虚拟 PLC",
+    "timezone": "Asia/Shanghai"
+  },
+  "protocols": {
+    "modbusTcp": {
+      "enabled": true,
+      "driverName": "制冷示范站-虚拟PLC-ModbusTCP",
+      "host": "127.0.0.1",
+      "port": 15020,
+      "interfaceCode": "VPLC-MODBUS-TCP-15020"
+    }
+  },
+  "runtime": {
+    "initialSupplyTemperatureC": 6.5,
+    "initialReturnTemperatureC": 12,
+    "targetTemperatureC": 6.5,
+    "thermalMassKwhPerC": 720,
+    "tickSeconds": 1
+  },
+  "loadProfile": {
+    "baseLoadKw": 3600,
+    "waveLoadKw": 500,
+    "minLoadKw": 1200,
+    "maxLoadKw": 6000,
+    "periodSeconds": 900
+  },
+  "devices": [
+    {
+      "unitId": 1,
+      "registerBase": 1,
+      "id": "chiller-01",
+      "name": "1#冷水机组",
+      "deviceTypeCode": "WaterCooledChiller",
+      "modelVariant": "water-cooled",
+      "ratedCoolingCapacityKw": 1200,
+      "ratedPowerKw": 223,
+      "nominalCop": 5.38
+    },
+    {
+      "unitId": 1,
+      "registerBase": 101,
+      "id": "chiller-02",
+      "name": "2#冷水机组",
+      "deviceTypeCode": "WaterCooledChiller",
+      "modelVariant": "water-cooled",
+      "ratedCoolingCapacityKw": 1200,
+      "ratedPowerKw": 226,
+      "nominalCop": 5.31
+    },
+    {
+      "unitId": 1,
+      "registerBase": 201,
+      "id": "chiller-03",
+      "name": "3#冷水机组",
+      "deviceTypeCode": "WaterCooledChiller",
+      "modelVariant": "water-cooled",
+      "ratedCoolingCapacityKw": 1200,
+      "ratedPowerKw": 229,
+      "nominalCop": 5.24
+    },
+    {
+      "unitId": 1,
+      "registerBase": 301,
+      "id": "chiller-04",
+      "name": "4#冷水机组",
+      "deviceTypeCode": "WaterCooledChiller",
+      "modelVariant": "water-cooled",
+      "ratedCoolingCapacityKw": 1200,
+      "ratedPowerKw": 232,
+      "nominalCop": 5.17
+    },
+    {
+      "unitId": 1,
+      "registerBase": 401,
+      "id": "chiller-05",
+      "name": "5#冷水机组",
+      "deviceTypeCode": "WaterCooledChiller",
+      "modelVariant": "water-cooled",
+      "ratedCoolingCapacityKw": 1200,
+      "ratedPowerKw": 235,
+      "nominalCop": 5.11
+    },
+    {
+      "unitId": 1,
+      "registerBase": 501,
+      "id": "chw-pump-01",
+      "name": "1#冷冻水泵",
+      "deviceTypeCode": "ChilledWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 260,
+      "ratedDifferentialPressureKpa": 220
+    },
+    {
+      "unitId": 1,
+      "registerBase": 601,
+      "id": "chw-pump-02",
+      "name": "2#冷冻水泵",
+      "deviceTypeCode": "ChilledWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 260,
+      "ratedDifferentialPressureKpa": 220
+    },
+    {
+      "unitId": 1,
+      "registerBase": 701,
+      "id": "chw-pump-03",
+      "name": "3#冷冻水泵",
+      "deviceTypeCode": "ChilledWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 260,
+      "ratedDifferentialPressureKpa": 220
+    },
+    {
+      "unitId": 1,
+      "registerBase": 801,
+      "id": "chw-pump-04",
+      "name": "4#冷冻水泵",
+      "deviceTypeCode": "ChilledWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 260,
+      "ratedDifferentialPressureKpa": 220
+    },
+    {
+      "unitId": 1,
+      "registerBase": 901,
+      "id": "chw-pump-05",
+      "name": "5#冷冻水泵",
+      "deviceTypeCode": "ChilledWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 260,
+      "ratedDifferentialPressureKpa": 220
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1001,
+      "id": "chw-valve-01",
+      "name": "1#冷冻水阀",
+      "deviceTypeCode": "ChilledWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1101,
+      "id": "chw-valve-02",
+      "name": "2#冷冻水阀",
+      "deviceTypeCode": "ChilledWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1201,
+      "id": "chw-valve-03",
+      "name": "3#冷冻水阀",
+      "deviceTypeCode": "ChilledWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1301,
+      "id": "chw-valve-04",
+      "name": "4#冷冻水阀",
+      "deviceTypeCode": "ChilledWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1401,
+      "id": "chw-valve-05",
+      "name": "5#冷冻水阀",
+      "deviceTypeCode": "ChilledWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1501,
+      "id": "cw-pump-01",
+      "name": "1#冷却水泵",
+      "deviceTypeCode": "CoolingWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 320,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1601,
+      "id": "cw-pump-02",
+      "name": "2#冷却水泵",
+      "deviceTypeCode": "CoolingWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 320,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1701,
+      "id": "cw-pump-03",
+      "name": "3#冷却水泵",
+      "deviceTypeCode": "CoolingWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 320,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1801,
+      "id": "cw-pump-04",
+      "name": "4#冷却水泵",
+      "deviceTypeCode": "CoolingWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 320,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1901,
+      "id": "cw-pump-05",
+      "name": "5#冷却水泵",
+      "deviceTypeCode": "CoolingWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 320,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2001,
+      "id": "cw-valve-01",
+      "name": "1#冷却水阀",
+      "deviceTypeCode": "CoolingWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2101,
+      "id": "cw-valve-02",
+      "name": "2#冷却水阀",
+      "deviceTypeCode": "CoolingWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2201,
+      "id": "cw-valve-03",
+      "name": "3#冷却水阀",
+      "deviceTypeCode": "CoolingWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2301,
+      "id": "cw-valve-04",
+      "name": "4#冷却水阀",
+      "deviceTypeCode": "CoolingWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2401,
+      "id": "cw-valve-05",
+      "name": "5#冷却水阀",
+      "deviceTypeCode": "CoolingWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2501,
+      "id": "cooling-tower-01",
+      "name": "1#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "vfd-tower",
+      "ratedPowerKw": 22,
+      "ratedHeatRejectionKw": 1450
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2601,
+      "id": "cooling-tower-02",
+      "name": "2#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "vfd-tower",
+      "ratedPowerKw": 22,
+      "ratedHeatRejectionKw": 1450
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2701,
+      "id": "cooling-tower-03",
+      "name": "3#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "vfd-tower",
+      "ratedPowerKw": 22,
+      "ratedHeatRejectionKw": 1450
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2801,
+      "id": "cooling-tower-04",
+      "name": "4#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "vfd-tower",
+      "ratedPowerKw": 22,
+      "ratedHeatRejectionKw": 1450
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2901,
+      "id": "cooling-tower-05",
+      "name": "5#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "vfd-tower",
+      "ratedPowerKw": 22,
+      "ratedHeatRejectionKw": 1450
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3001,
+      "id": "chw-supply-temperature",
+      "name": "冷冻水供水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "supply-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3101,
+      "id": "chw-return-temperature",
+      "name": "冷冻水回水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "return-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3201,
+      "id": "chw-supply-pressure",
+      "name": "冷冻水供水压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "chilled-water-supply-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3301,
+      "id": "chw-return-pressure",
+      "name": "冷冻水回水压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "chilled-water-return-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3401,
+      "id": "chw-differential-pressure",
+      "name": "冷冻水供回水压差变送器",
+      "deviceTypeCode": "DifferentialPressureSensor",
+      "modelVariant": "chilled-water-differential-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3501,
+      "id": "chw-flow-meter",
+      "name": "冷冻水总管流量计",
+      "deviceTypeCode": "FlowMeter",
+      "modelVariant": "chilled-water-flow"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3601,
+      "id": "cw-supply-temperature",
+      "name": "冷却水供水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "cooling-water-supply-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3701,
+      "id": "cw-return-temperature",
+      "name": "冷却水回水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "cooling-water-return-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3801,
+      "id": "cw-supply-pressure",
+      "name": "冷却水供水压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "cooling-water-supply-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3901,
+      "id": "cw-return-pressure",
+      "name": "冷却水回水压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "cooling-water-return-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4001,
+      "id": "cw-differential-pressure",
+      "name": "冷却水供回水压差变送器",
+      "deviceTypeCode": "DifferentialPressureSensor",
+      "modelVariant": "cooling-water-differential-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4101,
+      "id": "cw-flow-meter",
+      "name": "冷却水总管流量计",
+      "deviceTypeCode": "FlowMeter",
+      "modelVariant": "cooling-water-flow"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4201,
+      "id": "cooling-demand-meter",
+      "name": "末端冷负荷计量",
+      "deviceTypeCode": "CoolingDemandMeter",
+      "modelVariant": "cooling-demand"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4301,
+      "id": "cooling-supply-meter",
+      "name": "当前制冷量计量",
+      "deviceTypeCode": "CoolingSupplyMeter",
+      "modelVariant": "cooling-supply"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4401,
+      "id": "station-electric-meter",
+      "name": "制冷站总电表",
+      "deviceTypeCode": "ElectricMeter",
+      "modelVariant": "electric-meter"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4501,
+      "id": "outdoor-wet-bulb",
+      "name": "室外干湿球传感器",
+      "deviceTypeCode": "WeatherSensor",
+      "modelVariant": "outdoor-wet-bulb"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4601,
+      "id": "process-quality",
+      "name": "过程数据质量",
+      "deviceTypeCode": "QualityIndicator",
+      "modelVariant": "data-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4701,
+      "id": "capability-availability",
+      "name": "设备能力可用性",
+      "deviceTypeCode": "AvailabilityIndicator",
+      "modelVariant": "capability-availability"
+    }
+  ]
+}

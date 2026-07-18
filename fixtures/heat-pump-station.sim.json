@@ -1,0 +1,360 @@
+{
+  "schemaVersion": "1.0.0",
+  "domain": "heat-pump",
+  "station": {
+    "id": "virtual-heat-pump-station-demo-001",
+    "name": "水源热泵示范虚拟 PLC",
+    "timezone": "Asia/Shanghai"
+  },
+  "protocols": {
+    "modbusTcp": {
+      "enabled": true,
+      "driverName": "热泵示范站-虚拟PLC-ModbusTCP",
+      "host": "127.0.0.1",
+      "port": 15020,
+      "interfaceCode": "VPLC-MODBUS-TCP-15020"
+    }
+  },
+  "runtime": {
+    "initialSourceInletTemperatureC": 13,
+    "initialSourceOutletTemperatureC": 9,
+    "initialLoadSupplyTemperatureC": 45,
+    "initialLoadReturnTemperatureC": 38,
+    "targetTemperatureC": 45,
+    "tickSeconds": 1
+  },
+  "loadProfile": {
+    "baseDemand": 2800,
+    "waveDemand": 450,
+    "minimumDemand": 900,
+    "maximumDemand": 4300,
+    "periodSeconds": 900
+  },
+  "devices": [
+    {
+      "unitId": 1,
+      "registerBase": 1,
+      "id": "heat-pump-01",
+      "name": "1#水源热泵机组",
+      "deviceTypeCode": "WaterSourceHeatPump",
+      "modelVariant": "water-source",
+      "ratedThermalCapacityKw": 1000,
+      "ratedPowerKw": 250,
+      "nominalCop": 4
+    },
+    {
+      "unitId": 1,
+      "registerBase": 101,
+      "id": "heat-pump-02",
+      "name": "2#水源热泵机组",
+      "deviceTypeCode": "WaterSourceHeatPump",
+      "modelVariant": "water-source",
+      "ratedThermalCapacityKw": 1000,
+      "ratedPowerKw": 250,
+      "nominalCop": 4
+    },
+    {
+      "unitId": 1,
+      "registerBase": 201,
+      "id": "heat-pump-03",
+      "name": "3#水源热泵机组",
+      "deviceTypeCode": "WaterSourceHeatPump",
+      "modelVariant": "water-source",
+      "ratedThermalCapacityKw": 1000,
+      "ratedPowerKw": 250,
+      "nominalCop": 4
+    },
+    {
+      "unitId": 1,
+      "registerBase": 301,
+      "id": "heat-pump-04",
+      "name": "4#水源热泵机组",
+      "deviceTypeCode": "WaterSourceHeatPump",
+      "modelVariant": "water-source",
+      "ratedThermalCapacityKw": 1000,
+      "ratedPowerKw": 250,
+      "nominalCop": 4
+    },
+    {
+      "unitId": 1,
+      "registerBase": 401,
+      "id": "source-water-pump-01",
+      "name": "1#源侧循环水泵",
+      "deviceTypeCode": "SourceWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 240,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 501,
+      "id": "source-water-pump-02",
+      "name": "2#源侧循环水泵",
+      "deviceTypeCode": "SourceWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 240,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 601,
+      "id": "source-water-pump-03",
+      "name": "3#源侧循环水泵",
+      "deviceTypeCode": "SourceWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 240,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 701,
+      "id": "source-water-pump-04",
+      "name": "4#源侧循环水泵",
+      "deviceTypeCode": "SourceWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 45,
+      "ratedFlowM3H": 240,
+      "ratedDifferentialPressureKpa": 180
+    },
+    {
+      "unitId": 1,
+      "registerBase": 801,
+      "id": "load-water-pump-01",
+      "name": "1#负荷侧循环水泵",
+      "deviceTypeCode": "LoadWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 220,
+      "ratedDifferentialPressureKpa": 210
+    },
+    {
+      "unitId": 1,
+      "registerBase": 901,
+      "id": "load-water-pump-02",
+      "name": "2#负荷侧循环水泵",
+      "deviceTypeCode": "LoadWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 220,
+      "ratedDifferentialPressureKpa": 210
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1001,
+      "id": "load-water-pump-03",
+      "name": "3#负荷侧循环水泵",
+      "deviceTypeCode": "LoadWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 220,
+      "ratedDifferentialPressureKpa": 210
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1101,
+      "id": "load-water-pump-04",
+      "name": "4#负荷侧循环水泵",
+      "deviceTypeCode": "LoadWaterPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 55,
+      "ratedFlowM3H": 220,
+      "ratedDifferentialPressureKpa": 210
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1201,
+      "id": "source-water-valve-01",
+      "name": "1#源侧电动阀",
+      "deviceTypeCode": "SourceWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1301,
+      "id": "source-water-valve-02",
+      "name": "2#源侧电动阀",
+      "deviceTypeCode": "SourceWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1401,
+      "id": "source-water-valve-03",
+      "name": "3#源侧电动阀",
+      "deviceTypeCode": "SourceWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1501,
+      "id": "source-water-valve-04",
+      "name": "4#源侧电动阀",
+      "deviceTypeCode": "SourceWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1601,
+      "id": "load-water-valve-01",
+      "name": "1#负荷侧电动阀",
+      "deviceTypeCode": "LoadWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1701,
+      "id": "load-water-valve-02",
+      "name": "2#负荷侧电动阀",
+      "deviceTypeCode": "LoadWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1801,
+      "id": "load-water-valve-03",
+      "name": "3#负荷侧电动阀",
+      "deviceTypeCode": "LoadWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1901,
+      "id": "load-water-valve-04",
+      "name": "4#负荷侧电动阀",
+      "deviceTypeCode": "LoadWaterValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 100
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2001,
+      "id": "buffer-tank",
+      "name": "负荷侧缓冲水箱",
+      "deviceTypeCode": "BufferTank",
+      "modelVariant": "buffer-tank",
+      "volumeM3": 80
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2101,
+      "id": "heat-meter",
+      "name": "负荷侧热量表",
+      "deviceTypeCode": "HeatMeter",
+      "modelVariant": "thermal-supply"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2201,
+      "id": "source-inlet-temperature",
+      "name": "源侧进水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "source-inlet-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2301,
+      "id": "source-outlet-temperature",
+      "name": "源侧出水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "source-outlet-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2401,
+      "id": "source-flow-meter",
+      "name": "源侧总管流量计",
+      "deviceTypeCode": "FlowMeter",
+      "modelVariant": "source-flow"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2501,
+      "id": "source-differential-pressure",
+      "name": "源侧供回水压差变送器",
+      "deviceTypeCode": "DifferentialPressureSensor",
+      "modelVariant": "source-differential-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2601,
+      "id": "load-supply-temperature",
+      "name": "负荷侧供水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "load-supply-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2701,
+      "id": "load-return-temperature",
+      "name": "负荷侧回水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "load-return-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2801,
+      "id": "load-flow-meter",
+      "name": "负荷侧总管流量计",
+      "deviceTypeCode": "FlowMeter",
+      "modelVariant": "load-flow"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2901,
+      "id": "load-differential-pressure",
+      "name": "负荷侧供回水压差变送器",
+      "deviceTypeCode": "DifferentialPressureSensor",
+      "modelVariant": "load-differential-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3001,
+      "id": "thermal-demand-meter",
+      "name": "末端供热负荷计量",
+      "deviceTypeCode": "ThermalDemandMeter",
+      "modelVariant": "thermal-demand"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3101,
+      "id": "outdoor-weather",
+      "name": "室外温湿度传感器",
+      "deviceTypeCode": "WeatherSensor",
+      "modelVariant": "weather"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3201,
+      "id": "station-electric-meter",
+      "name": "热泵站总电表",
+      "deviceTypeCode": "ElectricMeter",
+      "modelVariant": "electric-meter"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3301,
+      "id": "process-quality",
+      "name": "过程数据质量",
+      "deviceTypeCode": "QualityIndicator",
+      "modelVariant": "data-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3401,
+      "id": "capability-availability",
+      "name": "设备能力可用性",
+      "deviceTypeCode": "AvailabilityIndicator",
+      "modelVariant": "capability-availability"
+    }
+  ]
+}

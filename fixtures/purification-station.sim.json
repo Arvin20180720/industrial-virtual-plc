@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1.0.0",
+  "domain": "purification",
+  "station": {
+    "id": "virtual-purification-station-baotou-001",
+    "name": "中铝包头多净化线虚拟 PLC",
+    "timezone": "Asia/Shanghai"
+  },
+  "protocols": {
+    "modbusTcp": {
+      "enabled": true,
+      "driverName": "中铝包头净化站-虚拟PLC-ModbusTCP",
+      "host": "127.0.0.1",
+      "port": 15020,
+      "interfaceCode": "VPLC-MODBUS-TCP-15020"
+    }
+  },
+  "runtime": {
+    "tickSeconds": 1
+  },
+  "lines": [
+    {
+      "id": "purification-line-01",
+      "name": "1#干法净化线",
+      "processType": "dry",
+      "unitId": 1,
+      "registerBase": 1,
+      "baseGasFlowM3H": 880000,
+      "ratedFanFlowM3H": 1120000,
+      "ratedFanPowerKw": 2650,
+      "initialFanFrequencyHz": 42,
+      "inletHfMgNm3": 78,
+      "inletSo2MgNm3": 180,
+      "inletDustMgNm3": 52,
+      "nominalAluminaFeedKgH": 16500,
+      "maximumAluminaFeedKgH": 26000,
+      "nominalLimeFeedKgH": 1800,
+      "maximumLimeFeedKgH": 5000,
+      "nominalRecycleAshKgH": 12000,
+      "maximumRecycleAshKgH": 22000,
+      "baseSo2RemovalEfficiency": 0.35,
+      "humidificationSetpointTh": 2.5,
+      "cleaningIntervalSeconds": 190,
+      "loadWave": 0.04,
+      "loadPeriodSeconds": 840
+    },
+    {
+      "id": "purification-line-02",
+      "name": "2#半干法净化线",
+      "processType": "semi_dry",
+      "unitId": 1,
+      "registerBase": 1001,
+      "baseGasFlowM3H": 760000,
+      "ratedFanFlowM3H": 980000,
+      "ratedFanPowerKw": 2380,
+      "initialFanFrequencyHz": 43,
+      "inletHfMgNm3": 64,
+      "inletSo2MgNm3": 520,
+      "inletDustMgNm3": 58,
+      "nominalAluminaFeedKgH": 12600,
+      "maximumAluminaFeedKgH": 21000,
+      "nominalLimeFeedKgH": 7800,
+      "maximumLimeFeedKgH": 13000,
+      "nominalRecycleAshKgH": 18000,
+      "maximumRecycleAshKgH": 30000,
+      "baseSo2RemovalEfficiency": 0.55,
+      "humidificationSetpointTh": 5.5,
+      "cleaningIntervalSeconds": 170,
+      "loadWave": 0.05,
+      "loadPeriodSeconds": 960
+    },
+    {
+      "id": "purification-line-03",
+      "name": "3#综合净化线",
+      "processType": "combined",
+      "algorithmContractProfile": "baotou-customer-v1",
+      "unitId": 1,
+      "registerBase": 2001,
+      "baseGasFlowM3H": 960000,
+      "ratedFanFlowM3H": 1240000,
+      "ratedFanPowerKw": 2880,
+      "initialFanFrequencyHz": 44,
+      "inletHfMgNm3": 82,
+      "inletSo2MgNm3": 430,
+      "inletDustMgNm3": 61,
+      "nominalAluminaFeedKgH": 18200,
+      "maximumAluminaFeedKgH": 29000,
+      "nominalLimeFeedKgH": 6900,
+      "maximumLimeFeedKgH": 12000,
+      "nominalRecycleAshKgH": 21000,
+      "maximumRecycleAshKgH": 34000,
+      "baseSo2RemovalEfficiency": 0.5,
+      "humidificationSetpointTh": 5,
+      "cleaningIntervalSeconds": 160,
+      "loadWave": 0.045,
+      "loadPeriodSeconds": 1080
+    }
+  ]
+}

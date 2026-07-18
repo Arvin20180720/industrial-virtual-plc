@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0.0",
+  "stations": [
+    {
+      "id": "compressed-air",
+      "templateId": "compressed-air",
+      "name": "轻量空压站示范工程",
+      "siteName": "空压站示范区",
+      "configPath": "air-station-pc-demo.sim.json",
+      "systemSchemeId": "standard"
+    },
+    {
+      "id": "refrigeration",
+      "templateId": "refrigeration",
+      "name": "五机制冷站示范工程",
+      "siteName": "制冷站示范区",
+      "configPath": "refrigeration-station.sim.json",
+      "systemSchemeId": "variable-primary"
+    },
+    {
+      "id": "ventilation",
+      "templateId": "ventilation",
+      "name": "工业厂房通风示范工程",
+      "siteName": "通风示范区",
+      "configPath": "ventilation-station.sim.json",
+      "systemSchemeId": "standard"
+    },
+    {
+      "id": "circulating-water",
+      "templateId": "circulating-water",
+      "name": "PCW工艺冷却水示范工程",
+      "siteName": "PCW示范区",
+      "configPath": "pcw-station.sim.json",
+      "systemSchemeId": "standard"
+    },
+    {
+      "id": "heat-pump",
+      "templateId": "heat-pump",
+      "name": "水源热泵示范工程",
+      "siteName": "热泵示范区",
+      "configPath": "heat-pump-station.sim.json",
+      "systemSchemeId": "standard"
+    }
+  ]
+}

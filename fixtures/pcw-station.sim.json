@@ -1,0 +1,237 @@
+{
+  "schemaVersion": "1.0.0",
+  "domain": "circulating-water",
+  "station": {
+    "id": "virtual-pcw-station-demo-001",
+    "name": "PCW工艺冷却水示范虚拟 PLC",
+    "timezone": "Asia/Shanghai"
+  },
+  "protocols": {
+    "modbusTcp": {
+      "enabled": true,
+      "driverName": "PCW示范站-虚拟PLC-ModbusTCP",
+      "host": "127.0.0.1",
+      "port": 15020,
+      "interfaceCode": "VPLC-MODBUS-TCP-15020"
+    }
+  },
+  "runtime": {
+    "ratedStationFlowM3H": 1000,
+    "initialDifferentialPressureKpa": 200,
+    "initialSupplyTemperatureC": 20,
+    "initialReturnTemperatureC": 25,
+    "tickSeconds": 1
+  },
+  "loadProfile": {
+    "baseDemand": 3600,
+    "waveDemand": 500,
+    "minimumDemand": 1200,
+    "maximumDemand": 5200,
+    "periodSeconds": 900
+  },
+  "devices": [
+    {
+      "unitId": 1,
+      "registerBase": 1,
+      "id": "pcw-pump-01",
+      "name": "1#PCW循环水泵",
+      "deviceTypeCode": "PcwPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 75,
+      "ratedFlowM3H": 300,
+      "ratedDifferentialPressureKpa": 230
+    },
+    {
+      "unitId": 1,
+      "registerBase": 101,
+      "id": "pcw-pump-02",
+      "name": "2#PCW循环水泵",
+      "deviceTypeCode": "PcwPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 75,
+      "ratedFlowM3H": 300,
+      "ratedDifferentialPressureKpa": 230
+    },
+    {
+      "unitId": 1,
+      "registerBase": 201,
+      "id": "pcw-pump-03",
+      "name": "3#PCW循环水泵",
+      "deviceTypeCode": "PcwPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 75,
+      "ratedFlowM3H": 300,
+      "ratedDifferentialPressureKpa": 230
+    },
+    {
+      "unitId": 1,
+      "registerBase": 301,
+      "id": "pcw-pump-04",
+      "name": "4#PCW循环水泵",
+      "deviceTypeCode": "PcwPump",
+      "modelVariant": "vfd-pump",
+      "ratedPowerKw": 75,
+      "ratedFlowM3H": 300,
+      "ratedDifferentialPressureKpa": 230
+    },
+    {
+      "unitId": 1,
+      "registerBase": 401,
+      "id": "heat-exchanger-01",
+      "name": "1#板式换热器",
+      "deviceTypeCode": "HeatExchanger",
+      "modelVariant": "plate-heat-exchanger",
+      "ratedThermalCapacityKw": 2600
+    },
+    {
+      "unitId": 1,
+      "registerBase": 501,
+      "id": "heat-exchanger-02",
+      "name": "2#板式换热器",
+      "deviceTypeCode": "HeatExchanger",
+      "modelVariant": "plate-heat-exchanger",
+      "ratedThermalCapacityKw": 2600
+    },
+    {
+      "unitId": 1,
+      "registerBase": 601,
+      "id": "pcw-valve-01",
+      "name": "1#PCW调节阀",
+      "deviceTypeCode": "PcwValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 85
+    },
+    {
+      "unitId": 1,
+      "registerBase": 701,
+      "id": "pcw-valve-02",
+      "name": "2#PCW调节阀",
+      "deviceTypeCode": "PcwValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 85
+    },
+    {
+      "unitId": 1,
+      "registerBase": 801,
+      "id": "pcw-valve-03",
+      "name": "3#PCW调节阀",
+      "deviceTypeCode": "PcwValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 85
+    },
+    {
+      "unitId": 1,
+      "registerBase": 901,
+      "id": "pcw-valve-04",
+      "name": "4#PCW调节阀",
+      "deviceTypeCode": "PcwValve",
+      "modelVariant": "modulating-valve",
+      "initialPosition": 85
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1001,
+      "id": "pcw-buffer-basin",
+      "name": "PCW缓冲水箱",
+      "deviceTypeCode": "WaterBasin",
+      "modelVariant": "buffer-basin",
+      "volumeM3": 120
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1101,
+      "id": "water-supply-temperature",
+      "name": "PCW供水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "water-supply-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1201,
+      "id": "water-return-temperature",
+      "name": "PCW回水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "water-return-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1301,
+      "id": "water-supply-pressure",
+      "name": "PCW供水压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "water-supply-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1401,
+      "id": "water-return-pressure",
+      "name": "PCW回水压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "water-return-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1501,
+      "id": "water-differential-pressure",
+      "name": "PCW供回水压差变送器",
+      "deviceTypeCode": "DifferentialPressureSensor",
+      "modelVariant": "water-differential-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1601,
+      "id": "water-flow-main",
+      "name": "PCW总管流量计",
+      "deviceTypeCode": "FlowMeter",
+      "modelVariant": "water-flow"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1701,
+      "id": "thermal-demand-meter",
+      "name": "工艺换热负荷计量",
+      "deviceTypeCode": "ThermalDemandMeter",
+      "modelVariant": "thermal-demand"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1801,
+      "id": "thermal-supply-meter",
+      "name": "当前换热量计量",
+      "deviceTypeCode": "ThermalSupplyMeter",
+      "modelVariant": "thermal-supply"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1901,
+      "id": "conductivity-meter",
+      "name": "PCW电导率仪",
+      "deviceTypeCode": "ConductivitySensor",
+      "modelVariant": "conductivity"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2001,
+      "id": "station-electric-meter",
+      "name": "PCW站总电表",
+      "deviceTypeCode": "ElectricMeter",
+      "modelVariant": "electric-meter"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2101,
+      "id": "process-quality",
+      "name": "过程数据质量",
+      "deviceTypeCode": "QualityIndicator",
+      "modelVariant": "data-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2201,
+      "id": "capability-availability",
+      "name": "设备能力可用性",
+      "deviceTypeCode": "AvailabilityIndicator",
+      "modelVariant": "capability-availability"
+    }
+  ]
+}

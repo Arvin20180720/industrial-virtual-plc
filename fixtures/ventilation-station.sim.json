@@ -1,0 +1,281 @@
+{
+  "schemaVersion": "1.0.0",
+  "domain": "ventilation",
+  "station": {
+    "id": "virtual-ventilation-station-demo-001",
+    "name": "工业厂房通风示范虚拟 PLC",
+    "timezone": "Asia/Shanghai"
+  },
+  "protocols": {
+    "modbusTcp": {
+      "enabled": true,
+      "driverName": "通风示范站-虚拟PLC-ModbusTCP",
+      "host": "127.0.0.1",
+      "port": 15020,
+      "interfaceCode": "VPLC-MODBUS-TCP-15020"
+    }
+  },
+  "runtime": {
+    "ratedStationFlowM3H": 120000,
+    "initialDuctPressurePa": 500,
+    "initialAirQualityPpm": 800,
+    "tickSeconds": 1
+  },
+  "loadProfile": {
+    "baseDemand": 90000,
+    "waveDemand": 15000,
+    "minimumDemand": 40000,
+    "maximumDemand": 140000,
+    "periodSeconds": 720
+  },
+  "devices": [
+    {
+      "unitId": 1,
+      "registerBase": 1,
+      "id": "supply-fan-01",
+      "name": "1#送风机",
+      "deviceTypeCode": "SupplyFan",
+      "modelVariant": "vfd-fan",
+      "ratedPowerKw": 55,
+      "ratedFlow": 30000,
+      "ratedPressure": 650
+    },
+    {
+      "unitId": 1,
+      "registerBase": 101,
+      "id": "supply-fan-02",
+      "name": "2#送风机",
+      "deviceTypeCode": "SupplyFan",
+      "modelVariant": "vfd-fan",
+      "ratedPowerKw": 55,
+      "ratedFlow": 30000,
+      "ratedPressure": 650
+    },
+    {
+      "unitId": 1,
+      "registerBase": 201,
+      "id": "supply-fan-03",
+      "name": "3#送风机",
+      "deviceTypeCode": "SupplyFan",
+      "modelVariant": "vfd-fan",
+      "ratedPowerKw": 55,
+      "ratedFlow": 30000,
+      "ratedPressure": 650
+    },
+    {
+      "unitId": 1,
+      "registerBase": 301,
+      "id": "supply-fan-04",
+      "name": "4#送风机",
+      "deviceTypeCode": "SupplyFan",
+      "modelVariant": "vfd-fan",
+      "ratedPowerKw": 55,
+      "ratedFlow": 30000,
+      "ratedPressure": 650
+    },
+    {
+      "unitId": 1,
+      "registerBase": 401,
+      "id": "exhaust-fan-01",
+      "name": "1#排风机",
+      "deviceTypeCode": "ExhaustFan",
+      "modelVariant": "vfd-fan",
+      "ratedPowerKw": 45,
+      "ratedFlow": 28000,
+      "ratedPressure": 550
+    },
+    {
+      "unitId": 1,
+      "registerBase": 501,
+      "id": "exhaust-fan-02",
+      "name": "2#排风机",
+      "deviceTypeCode": "ExhaustFan",
+      "modelVariant": "vfd-fan",
+      "ratedPowerKw": 45,
+      "ratedFlow": 28000,
+      "ratedPressure": 550
+    },
+    {
+      "unitId": 1,
+      "registerBase": 601,
+      "id": "exhaust-fan-03",
+      "name": "3#排风机",
+      "deviceTypeCode": "ExhaustFan",
+      "modelVariant": "vfd-fan",
+      "ratedPowerKw": 45,
+      "ratedFlow": 28000,
+      "ratedPressure": 550
+    },
+    {
+      "unitId": 1,
+      "registerBase": 701,
+      "id": "exhaust-fan-04",
+      "name": "4#排风机",
+      "deviceTypeCode": "ExhaustFan",
+      "modelVariant": "vfd-fan",
+      "ratedPowerKw": 45,
+      "ratedFlow": 28000,
+      "ratedPressure": 550
+    },
+    {
+      "unitId": 1,
+      "registerBase": 801,
+      "id": "air-damper-01",
+      "name": "1#区域风阀",
+      "deviceTypeCode": "AirDamper",
+      "modelVariant": "modulating-damper",
+      "initialPosition": 70
+    },
+    {
+      "unitId": 1,
+      "registerBase": 901,
+      "id": "air-damper-02",
+      "name": "2#区域风阀",
+      "deviceTypeCode": "AirDamper",
+      "modelVariant": "modulating-damper",
+      "initialPosition": 70
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1001,
+      "id": "air-damper-03",
+      "name": "3#区域风阀",
+      "deviceTypeCode": "AirDamper",
+      "modelVariant": "modulating-damper",
+      "initialPosition": 70
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1101,
+      "id": "air-damper-04",
+      "name": "4#区域风阀",
+      "deviceTypeCode": "AirDamper",
+      "modelVariant": "modulating-damper",
+      "initialPosition": 70
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1201,
+      "id": "air-damper-05",
+      "name": "5#区域风阀",
+      "deviceTypeCode": "AirDamper",
+      "modelVariant": "modulating-damper",
+      "initialPosition": 70
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1301,
+      "id": "air-damper-06",
+      "name": "6#区域风阀",
+      "deviceTypeCode": "AirDamper",
+      "modelVariant": "modulating-damper",
+      "initialPosition": 70
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1401,
+      "id": "air-damper-07",
+      "name": "7#区域风阀",
+      "deviceTypeCode": "AirDamper",
+      "modelVariant": "modulating-damper",
+      "initialPosition": 70
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1501,
+      "id": "air-damper-08",
+      "name": "8#区域风阀",
+      "deviceTypeCode": "AirDamper",
+      "modelVariant": "modulating-damper",
+      "initialPosition": 70
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1601,
+      "id": "zone-air-quality-01",
+      "name": "1#区域空气品质传感器",
+      "deviceTypeCode": "AirQualitySensor",
+      "modelVariant": "air-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1701,
+      "id": "zone-air-quality-02",
+      "name": "2#区域空气品质传感器",
+      "deviceTypeCode": "AirQualitySensor",
+      "modelVariant": "air-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1801,
+      "id": "zone-air-quality-03",
+      "name": "3#区域空气品质传感器",
+      "deviceTypeCode": "AirQualitySensor",
+      "modelVariant": "air-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1901,
+      "id": "zone-air-quality-04",
+      "name": "4#区域空气品质传感器",
+      "deviceTypeCode": "AirQualitySensor",
+      "modelVariant": "air-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2001,
+      "id": "duct-pressure-main",
+      "name": "主送风管静压变送器",
+      "deviceTypeCode": "DuctPressureSensor",
+      "modelVariant": "duct-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2101,
+      "id": "supply-air-flow-main",
+      "name": "送风总管流量计",
+      "deviceTypeCode": "AirFlowMeter",
+      "modelVariant": "supply-air-flow"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2201,
+      "id": "exhaust-air-flow-main",
+      "name": "排风总管流量计",
+      "deviceTypeCode": "AirFlowMeter",
+      "modelVariant": "exhaust-air-flow"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2301,
+      "id": "outdoor-weather",
+      "name": "室外温湿度传感器",
+      "deviceTypeCode": "WeatherSensor",
+      "modelVariant": "weather"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2401,
+      "id": "station-electric-meter",
+      "name": "通风系统总电表",
+      "deviceTypeCode": "ElectricMeter",
+      "modelVariant": "electric-meter"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2501,
+      "id": "process-quality",
+      "name": "过程数据质量",
+      "deviceTypeCode": "QualityIndicator",
+      "modelVariant": "data-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2601,
+      "id": "capability-availability",
+      "name": "设备能力可用性",
+      "deviceTypeCode": "AvailabilityIndicator",
+      "modelVariant": "capability-availability"
+    }
+  ]
+}

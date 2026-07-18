@@ -1,0 +1,21 @@
+{
+  "source": "process-control-automation-platform/packages/virtual-plc",
+  "capturedAt": "2026-07-17",
+  "extractedAt": "2026-07-18",
+  "sourceOwnershipAfterMigration": "industrial-virtual-plc",
+  "installedDeploymentRemainsUntouched": true,
+  "sealedCompressedAirRepositoryUsed": false,
+  "files": {
+    "server.mjs": "0c6fc6130712331d627554784b16f86c5726245d00eef3fe2d518334f9a95527",
+    "src/airStationSimulator.mjs": "a769522071127ac5dc0047ffd13878ef31e4152b9888c67fcf1aba59d4199dff",
+    "src/httpServer.mjs": "454deee4b20681d5f60ce014a47cf7e2cf2bb396ac36db27c2a09a3c1fa88c19",
+    "src/maintenancePage.mjs": "691fad9264866560bd92c38d597102976bb5a90b67552eb390b6f031e6a7a730",
+    "src/tagRegistry.mjs": "127debca8f755998227c0f05cd6ddf749aa5db64465fe6dace53922f9d71a7d6",
+    "src/utils.mjs": "142509102ec0a9f58045195c3ea9f2188fe8042a6a7690751aca9f0d3a02e78f",
+    "src/protocols/modbusCodec.mjs": "76cd5100ce20353cc9ba9392fffd3e2b888a93c90de65e7ae6c20f96bfc52357",
+    "src/protocols/modbusServer.mjs": "cd3f7966298e744007b8e082dd249aea493933f31b1a7adf6cd689f0d9402736",
+    "fixtures/air-station-demo.sim.json": "39c0170ccb50fed939b3640ef4231509321368b3a50b5b043a3d9b735ac854c7",
+    "fixtures/air-station-large.sim.json": "7ea14dd2b15eb9c9df94072eb8ec8bbf07dc25e87c9049ce02586f829071077f",
+    "fixtures/air-station-secondary.sim.json": "94450c8eb4397746deb452150c5c874c8310c83ccb78d82160b71d29434ea1f7"
+  }
+}

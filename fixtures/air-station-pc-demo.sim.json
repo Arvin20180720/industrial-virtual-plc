@@ -1,0 +1,520 @@
+{
+  "schemaVersion": 1,
+  "station": {
+    "id": "virtual-air-station-pc-demo-001",
+    "name": "轻量空压站PC示范接口",
+    "timezone": "Asia/Shanghai"
+  },
+  "runtime": {
+    "tickSeconds": 1,
+    "initialPressureBar": 4.25,
+    "targetPressureBar": 6,
+    "airVesselFactor": 2100,
+    "pressureMaxDeltaBarPerSecond": 0.003,
+    "leakFlowM3Min": 12,
+    "ambientTemperatureC": 31
+  },
+  "demandProfile": {
+    "baseFlowM3Min": 430,
+    "waveFlowM3Min": 130,
+    "periodSeconds": 780,
+    "noiseFlowM3Min": 16,
+    "minFlowM3Min": 130,
+    "maxFlowM3Min": 880,
+    "maxDemandChangeM3MinPerSecond": 0.9,
+    "maxPreFlowChangeM3MinPerSecond": 0.7
+  },
+  "protocols": {
+    "modbusTcp": {
+      "enabled": true,
+      "driverName": "虚拟PLC-ModbusTCP",
+      "host": "127.0.0.1",
+      "port": 15020,
+      "interfaceCode": "VPLC-MODBUS-TCP-15020"
+    }
+  },
+  "devices": [
+    {
+      "unitId": 1,
+      "registerBase": 1,
+      "id": "ac-centrifugal-01",
+      "name": "1#离心空压机",
+      "deviceTypeCode": "CentrifugalAirCompressor",
+      "modelVariant": "centrifugal",
+      "ratedFlowM3Min": 150,
+      "ratedPowerKw": 300,
+      "targetPressureBar": 6,
+      "loadPressureBar": 4,
+      "unloadPressureBar": 10
+    },
+    {
+      "unitId": 1,
+      "registerBase": 101,
+      "id": "ac-centrifugal-02",
+      "name": "2#离心空压机",
+      "deviceTypeCode": "CentrifugalAirCompressor",
+      "modelVariant": "centrifugal",
+      "ratedFlowM3Min": 150,
+      "ratedPowerKw": 300,
+      "targetPressureBar": 6,
+      "loadPressureBar": 4,
+      "unloadPressureBar": 10
+    },
+    {
+      "unitId": 1,
+      "registerBase": 201,
+      "id": "ac-centrifugal-03",
+      "name": "3#离心空压机",
+      "deviceTypeCode": "CentrifugalAirCompressor",
+      "modelVariant": "centrifugal",
+      "ratedFlowM3Min": 150,
+      "ratedPowerKw": 300,
+      "targetPressureBar": 6,
+      "loadPressureBar": 4,
+      "unloadPressureBar": 10
+    },
+    {
+      "unitId": 1,
+      "registerBase": 301,
+      "id": "ac-centrifugal-04",
+      "name": "4#离心空压机",
+      "deviceTypeCode": "CentrifugalAirCompressor",
+      "modelVariant": "centrifugal",
+      "ratedFlowM3Min": 150,
+      "ratedPowerKw": 300,
+      "targetPressureBar": 6,
+      "loadPressureBar": 4,
+      "unloadPressureBar": 10
+    },
+    {
+      "unitId": 1,
+      "registerBase": 401,
+      "id": "ac-centrifugal-05",
+      "name": "5#离心空压机",
+      "deviceTypeCode": "CentrifugalAirCompressor",
+      "modelVariant": "centrifugal",
+      "ratedFlowM3Min": 150,
+      "ratedPowerKw": 300,
+      "targetPressureBar": 6,
+      "loadPressureBar": 4,
+      "unloadPressureBar": 10
+    },
+    {
+      "unitId": 1,
+      "registerBase": 501,
+      "id": "ac-screw-fixed-06",
+      "name": "6#螺杆工频空压机",
+      "deviceTypeCode": "ScrewAirCompressor",
+      "modelVariant": "screw-fixed",
+      "ratedFlowM3Min": 52,
+      "ratedPowerKw": 90,
+      "targetPressureBar": 6,
+      "loadPressureBar": 4,
+      "unloadPressureBar": 10
+    },
+    {
+      "unitId": 1,
+      "registerBase": 601,
+      "id": "ac-screw-vfd-07",
+      "name": "7#螺杆变频空压机",
+      "deviceTypeCode": "ScrewAirCompressor",
+      "modelVariant": "screw-vfd",
+      "ratedFlowM3Min": 68,
+      "ratedPowerKw": 132,
+      "targetPressureBar": 6,
+      "loadPressureBar": 4,
+      "unloadPressureBar": 10
+    },
+    {
+      "unitId": 1,
+      "registerBase": 701,
+      "id": "dryer-cold-01",
+      "name": "1#冷冻干燥机",
+      "deviceTypeCode": "ColdDryer",
+      "modelVariant": "cold-dryer",
+      "ratedPowerKw": 16,
+      "pairedCompressorId": "ac-centrifugal-01"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 801,
+      "id": "dryer-adsorption-01",
+      "name": "1#吸附式干燥机",
+      "deviceTypeCode": "BlotterDryer",
+      "modelVariant": "adsorption-dryer",
+      "ratedPowerKw": 9,
+      "pairedCompressorId": "ac-centrifugal-01"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 901,
+      "id": "cooling-pump-01",
+      "name": "1#冷却水泵",
+      "deviceTypeCode": "CoolingPump",
+      "modelVariant": "cooling-pump",
+      "ratedPowerKw": 37,
+      "pairedCompressorId": "ac-centrifugal-01",
+      "ratedFlowM3H": 320
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1001,
+      "id": "cooling-tower-01",
+      "name": "1#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "cooling-tower",
+      "ratedPowerKw": 15,
+      "pairedCompressorId": "ac-centrifugal-01"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1101,
+      "id": "dryer-cold-02",
+      "name": "2#冷冻干燥机",
+      "deviceTypeCode": "ColdDryer",
+      "modelVariant": "cold-dryer",
+      "ratedPowerKw": 16,
+      "pairedCompressorId": "ac-centrifugal-02"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1201,
+      "id": "dryer-adsorption-02",
+      "name": "2#吸附式干燥机",
+      "deviceTypeCode": "BlotterDryer",
+      "modelVariant": "adsorption-dryer",
+      "ratedPowerKw": 9,
+      "pairedCompressorId": "ac-centrifugal-02"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1301,
+      "id": "cooling-pump-02",
+      "name": "2#冷却水泵",
+      "deviceTypeCode": "CoolingPump",
+      "modelVariant": "cooling-pump",
+      "ratedPowerKw": 37,
+      "pairedCompressorId": "ac-centrifugal-02",
+      "ratedFlowM3H": 320
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1401,
+      "id": "cooling-tower-02",
+      "name": "2#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "cooling-tower",
+      "ratedPowerKw": 15,
+      "pairedCompressorId": "ac-centrifugal-02"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1501,
+      "id": "dryer-cold-03",
+      "name": "3#冷冻干燥机",
+      "deviceTypeCode": "ColdDryer",
+      "modelVariant": "cold-dryer",
+      "ratedPowerKw": 16,
+      "pairedCompressorId": "ac-centrifugal-03"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1601,
+      "id": "dryer-adsorption-03",
+      "name": "3#吸附式干燥机",
+      "deviceTypeCode": "BlotterDryer",
+      "modelVariant": "adsorption-dryer",
+      "ratedPowerKw": 9,
+      "pairedCompressorId": "ac-centrifugal-03"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1701,
+      "id": "cooling-pump-03",
+      "name": "3#冷却水泵",
+      "deviceTypeCode": "CoolingPump",
+      "modelVariant": "cooling-pump",
+      "ratedPowerKw": 37,
+      "pairedCompressorId": "ac-centrifugal-03",
+      "ratedFlowM3H": 320
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1801,
+      "id": "cooling-tower-03",
+      "name": "3#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "cooling-tower",
+      "ratedPowerKw": 15,
+      "pairedCompressorId": "ac-centrifugal-03"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 1901,
+      "id": "dryer-cold-04",
+      "name": "4#冷冻干燥机",
+      "deviceTypeCode": "ColdDryer",
+      "modelVariant": "cold-dryer",
+      "ratedPowerKw": 16,
+      "pairedCompressorId": "ac-centrifugal-04"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2001,
+      "id": "dryer-adsorption-04",
+      "name": "4#吸附式干燥机",
+      "deviceTypeCode": "BlotterDryer",
+      "modelVariant": "adsorption-dryer",
+      "ratedPowerKw": 9,
+      "pairedCompressorId": "ac-centrifugal-04"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2101,
+      "id": "cooling-pump-04",
+      "name": "4#冷却水泵",
+      "deviceTypeCode": "CoolingPump",
+      "modelVariant": "cooling-pump",
+      "ratedPowerKw": 37,
+      "pairedCompressorId": "ac-centrifugal-04",
+      "ratedFlowM3H": 320
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2201,
+      "id": "cooling-tower-04",
+      "name": "4#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "cooling-tower",
+      "ratedPowerKw": 15,
+      "pairedCompressorId": "ac-centrifugal-04"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2301,
+      "id": "dryer-cold-05",
+      "name": "5#冷冻干燥机",
+      "deviceTypeCode": "ColdDryer",
+      "modelVariant": "cold-dryer",
+      "ratedPowerKw": 16,
+      "pairedCompressorId": "ac-centrifugal-05"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2401,
+      "id": "dryer-adsorption-05",
+      "name": "5#吸附式干燥机",
+      "deviceTypeCode": "BlotterDryer",
+      "modelVariant": "adsorption-dryer",
+      "ratedPowerKw": 9,
+      "pairedCompressorId": "ac-centrifugal-05"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2501,
+      "id": "cooling-pump-05",
+      "name": "5#冷却水泵",
+      "deviceTypeCode": "CoolingPump",
+      "modelVariant": "cooling-pump",
+      "ratedPowerKw": 37,
+      "pairedCompressorId": "ac-centrifugal-05",
+      "ratedFlowM3H": 320
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2601,
+      "id": "cooling-tower-05",
+      "name": "5#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "cooling-tower",
+      "ratedPowerKw": 15,
+      "pairedCompressorId": "ac-centrifugal-05"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2701,
+      "id": "dryer-cold-06",
+      "name": "6#冷冻干燥机",
+      "deviceTypeCode": "ColdDryer",
+      "modelVariant": "cold-dryer",
+      "ratedPowerKw": 8,
+      "pairedCompressorId": "ac-screw-fixed-06"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2801,
+      "id": "dryer-adsorption-06",
+      "name": "6#吸附式干燥机",
+      "deviceTypeCode": "BlotterDryer",
+      "modelVariant": "adsorption-dryer",
+      "ratedPowerKw": 5,
+      "pairedCompressorId": "ac-screw-fixed-06"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 2901,
+      "id": "cooling-pump-06",
+      "name": "6#冷却水泵",
+      "deviceTypeCode": "CoolingPump",
+      "modelVariant": "cooling-pump",
+      "ratedPowerKw": 18.5,
+      "pairedCompressorId": "ac-screw-fixed-06",
+      "ratedFlowM3H": 160
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3001,
+      "id": "cooling-tower-06",
+      "name": "6#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "cooling-tower",
+      "ratedPowerKw": 7.5,
+      "pairedCompressorId": "ac-screw-fixed-06"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3101,
+      "id": "dryer-cold-07",
+      "name": "7#冷冻干燥机",
+      "deviceTypeCode": "ColdDryer",
+      "modelVariant": "cold-dryer",
+      "ratedPowerKw": 8,
+      "pairedCompressorId": "ac-screw-vfd-07"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3201,
+      "id": "dryer-adsorption-07",
+      "name": "7#吸附式干燥机",
+      "deviceTypeCode": "BlotterDryer",
+      "modelVariant": "adsorption-dryer",
+      "ratedPowerKw": 5,
+      "pairedCompressorId": "ac-screw-vfd-07"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3301,
+      "id": "cooling-pump-07",
+      "name": "7#冷却水泵",
+      "deviceTypeCode": "CoolingPump",
+      "modelVariant": "cooling-pump",
+      "ratedPowerKw": 18.5,
+      "pairedCompressorId": "ac-screw-vfd-07",
+      "ratedFlowM3H": 160
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3401,
+      "id": "cooling-tower-07",
+      "name": "7#冷却塔",
+      "deviceTypeCode": "CoolingTower",
+      "modelVariant": "cooling-tower",
+      "ratedPowerKw": 7.5,
+      "pairedCompressorId": "ac-screw-vfd-07"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3501,
+      "id": "air-pressure-main",
+      "name": "母管压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "air-pressure-main"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3601,
+      "id": "air-pressure-backup",
+      "name": "备用压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "air-pressure-backup"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3701,
+      "id": "air-flow-main",
+      "name": "总管流量计",
+      "deviceTypeCode": "FlowMeter",
+      "modelVariant": "air-flow-main"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3801,
+      "id": "air-flow-demand",
+      "name": "末端用气流量计",
+      "deviceTypeCode": "FlowMeter",
+      "modelVariant": "air-flow-demand"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 3901,
+      "id": "dewpoint-main",
+      "name": "总管露点仪",
+      "deviceTypeCode": "DewPointMeter",
+      "modelVariant": "dewpoint"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4001,
+      "id": "room-temperature",
+      "name": "站房温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "ambient-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4101,
+      "id": "cooling-supply-pressure",
+      "name": "冷却水进水压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "cooling-supply-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4201,
+      "id": "cooling-return-pressure",
+      "name": "冷却水回水压力变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "cooling-return-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4301,
+      "id": "cooling-differential-pressure",
+      "name": "冷却水压差变送器",
+      "deviceTypeCode": "PressureSensor",
+      "modelVariant": "cooling-differential-pressure"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4401,
+      "id": "cooling-supply-temperature",
+      "name": "冷却水进水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "cooling-supply-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4501,
+      "id": "cooling-return-temperature",
+      "name": "冷却水回水温度传感器",
+      "deviceTypeCode": "TemperatureSensor",
+      "modelVariant": "cooling-return-temperature"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4601,
+      "id": "cooling-flow-main",
+      "name": "循环水流量计",
+      "deviceTypeCode": "FlowMeter",
+      "modelVariant": "cooling-water-flow"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4701,
+      "id": "electric-meter-main",
+      "name": "空压站总电表",
+      "deviceTypeCode": "ElectricMeter",
+      "modelVariant": "electric-meter"
+    }
+  ]
+}
