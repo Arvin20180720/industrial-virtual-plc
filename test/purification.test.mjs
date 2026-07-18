@@ -27,7 +27,7 @@ test("PURIFICATION-VPLC-R1-AT-002 exports one stable non-overlapping Modbus poin
   assert.equal(table.filter((row) => row.remark.includes("六算法工程案例信号")).length, 68);
   assert.equal(table.filter((row) => !row.remark.includes("六算法工程案例信号")).length, 243);
   assert.deepEqual([...new Set(table.map((row) => row.unitId))], [1]);
-  assert.ok(table.every((row) => row.protocol === "ModbusTCP" && row.host === "127.0.0.1" && row.port === 15020));
+  assert.ok(table.every((row) => row.protocol === "ModbusTCP" && row.host === "127.0.0.1" && row.port === 15022));
   assert.ok(table.some((row) => row.parameterCode === "outletHf" && row.unit === "mg/Nm3"));
   assert.ok(table.some((row) => row.parameterCode === "outletSo2" && row.unit === "mg/Nm3"));
   assert.ok(table.some((row) => row.parameterCode === "differentialPressure" && row.unit === "Pa"));

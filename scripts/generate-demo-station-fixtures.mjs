@@ -1,13 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const FIXTURE_ROOT = new URL("../fixtures/", import.meta.url);
-const protocol = (name) => ({
+const protocol = (name, port) => ({
   modbusTcp: {
     enabled: true,
     driverName: name,
     host: "127.0.0.1",
-    port: 15020,
-    interfaceCode: "VPLC-MODBUS-TCP-15020",
+    port,
+    interfaceCode: `VPLC-MODBUS-TCP-${port}`,
   },
 });
 const device = (unitId, id, name, deviceTypeCode, modelVariant, details = {}) => ({
@@ -34,6 +34,7 @@ const compressedAir = {
     id: "virtual-air-station-pc-demo-001",
     name: "轻量空压站PC示范接口",
   },
+  protocols: protocol("通用过程平台空压示范站-虚拟PLC-ModbusTCP", 15023),
   devices: stationPlcDevices(compressedAirSource.devices),
 };
 
@@ -41,7 +42,7 @@ const refrigeration = {
   schemaVersion: "1.0.0",
   domain: "refrigeration",
   station: { id: "virtual-refrigeration-station-demo-001", name: "五机制冷站示范虚拟 PLC", timezone: "Asia/Shanghai" },
-  protocols: protocol("制冷示范站-虚拟PLC-ModbusTCP"),
+  protocols: protocol("制冷示范站-虚拟PLC-ModbusTCP", 15024),
   runtime: { initialSupplyTemperatureC: 6.5, initialReturnTemperatureC: 12, targetTemperatureC: 6.5, thermalMassKwhPerC: 720, tickSeconds: 1 },
   loadProfile: { baseLoadKw: 3600, waveLoadKw: 500, minLoadKw: 1200, maxLoadKw: 6000, periodSeconds: 900 },
   devices: stationPlcDevices([
@@ -91,7 +92,7 @@ const ventilation = {
   schemaVersion: "1.0.0",
   domain: "ventilation",
   station: { id: "virtual-ventilation-station-demo-001", name: "工业厂房通风示范虚拟 PLC", timezone: "Asia/Shanghai" },
-  protocols: protocol("通风示范站-虚拟PLC-ModbusTCP"),
+  protocols: protocol("通风示范站-虚拟PLC-ModbusTCP", 15025),
   runtime: { ratedStationFlowM3H: 120000, initialDuctPressurePa: 500, initialAirQualityPpm: 800, tickSeconds: 1 },
   loadProfile: { baseDemand: 90000, waveDemand: 15000, minimumDemand: 40000, maximumDemand: 140000, periodSeconds: 720 },
   devices: stationPlcDevices([
@@ -113,7 +114,7 @@ const circulatingWater = {
   schemaVersion: "1.0.0",
   domain: "circulating-water",
   station: { id: "virtual-pcw-station-demo-001", name: "PCW工艺冷却水示范虚拟 PLC", timezone: "Asia/Shanghai" },
-  protocols: protocol("PCW示范站-虚拟PLC-ModbusTCP"),
+  protocols: protocol("PCW示范站-虚拟PLC-ModbusTCP", 15026),
   runtime: { ratedStationFlowM3H: 1000, initialDifferentialPressureKpa: 200, initialSupplyTemperatureC: 20, initialReturnTemperatureC: 25, tickSeconds: 1 },
   loadProfile: { baseDemand: 3600, waveDemand: 500, minimumDemand: 1200, maximumDemand: 5200, periodSeconds: 900 },
   devices: stationPlcDevices([
@@ -144,7 +145,7 @@ const heatPump = {
   schemaVersion: "1.0.0",
   domain: "heat-pump",
   station: { id: "virtual-heat-pump-station-demo-001", name: "水源热泵示范虚拟 PLC", timezone: "Asia/Shanghai" },
-  protocols: protocol("热泵示范站-虚拟PLC-ModbusTCP"),
+  protocols: protocol("热泵示范站-虚拟PLC-ModbusTCP", 15027),
   runtime: {
     initialSourceInletTemperatureC: 13,
     initialSourceOutletTemperatureC: 9,

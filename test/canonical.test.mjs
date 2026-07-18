@@ -87,7 +87,7 @@ test("VPLC-CONV-AT-005 exposes BAD and unavailable evidence without creating ano
   assert.equal(bad.process.quality, "BAD");
   const unavailable = (await post(application.rest.url, "/api/scenario", { scenarioId: "UNAVAILABLE" })).state;
   assert.equal(unavailable.process.capabilityAvailability, "UNAVAILABLE");
-  assert.equal(application.config.protocols.modbusTcp.interfaceCode, "VPLC-MODBUS-TCP-15020");
+  assert.equal(application.config.protocols.modbusTcp.interfaceCode, "VPLC-MODBUS-TCP-15024");
 });
 
 test("VPLC-CONV-AT-006 keeps all five domain identities on the same five product-level scenario classes", async () => {

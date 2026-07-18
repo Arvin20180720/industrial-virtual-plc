@@ -27,10 +27,10 @@
   "protocols": {
     "modbusTcp": {
       "enabled": true,
-      "driverName": "虚拟PLC-ModbusTCP",
+      "driverName": "通用过程平台空压示范站-虚拟PLC-ModbusTCP",
       "host": "127.0.0.1",
-      "port": 15020,
-      "interfaceCode": "VPLC-MODBUS-TCP-15020"
+      "port": 15023,
+      "interfaceCode": "VPLC-MODBUS-TCP-15023"
     }
   },
   "devices": [

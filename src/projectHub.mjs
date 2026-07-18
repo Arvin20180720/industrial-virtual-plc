@@ -6,7 +6,7 @@ import { createHubHttpServer } from "./hubHttpServer.mjs";
 import { createModbusTcpServer } from "./protocols/modbusServer.mjs";
 import { createStationSimulator } from "./simulatorFactory.mjs";
 
-export const SERVICE_VERSION = "1.0.0";
+export const SERVICE_VERSION = "1.0.1";
 
 export async function startVirtualPlcHub({
   registry,

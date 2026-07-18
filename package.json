@@ -1,6 +1,9 @@
 {
   "name": "@industrial-virtual-plc/core",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "bin": {
+    "industrial-virtual-plc": "./hub.mjs"
+  },
   "private": true,
   "type": "module",
   "files": [
