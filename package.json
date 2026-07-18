@@ -1,6 +1,6 @@
 {
   "name": "@industrial-virtual-plc/core",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "bin": {
     "industrial-virtual-plc": "./hub.mjs"
   },
@@ -19,6 +19,10 @@
     ".": "./hub.mjs",
     "./single": "./server.mjs",
     "./simulator": "./src/simulatorFactory.mjs",
+    "./air": "./src/airStationSimulator.mjs",
+    "./http-server": "./src/httpServer.mjs",
+    "./modbus-codec": "./src/protocols/modbusCodec.mjs",
+    "./tag-registry": "./src/tagRegistry.mjs",
     "./fixtures/*": "./fixtures/*"
   },
   "scripts": {

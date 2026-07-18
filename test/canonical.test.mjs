@@ -4,7 +4,18 @@ import test from "node:test";
 
 import { startVirtualPlc } from "../server.mjs";
 import { createStationSimulator } from "../src/simulatorFactory.mjs";
+import { createAirStationSimulator } from "@industrial-virtual-plc/core/air";
+import { createHttpServer } from "@industrial-virtual-plc/core/http-server";
+import { handleModbusRequest } from "@industrial-virtual-plc/core/modbus-codec";
+import { pointTableToPcImportRows } from "@industrial-virtual-plc/core/tag-registry";
 import { readHoldingRegisters } from "./modbusClient.mjs";
+
+test("VPLC-CONV-AT-EXPORTS exposes the supported consumer regression surface", () => {
+  assert.equal(typeof createAirStationSimulator, "function");
+  assert.equal(typeof createHttpServer, "function");
+  assert.equal(typeof handleModbusRequest, "function");
+  assert.equal(typeof pointTableToPcImportRows, "function");
+});
 
 test("VPLC-CONV-AT-001 records the standalone repository as the source owner without touching the installed deployment", async () => {
   const manifest = JSON.parse(await readFile(new URL("../migration-source-manifest.json", import.meta.url), "utf8"));
