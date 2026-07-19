@@ -60,6 +60,50 @@ test("VPLC-CONV-AT-003 serves compressed-air values through the preserved Modbus
   assert.equal(result.registers.length, pressure.length);
 });
 
+test("VPLC-CONV-AT-003A exposes compressed-air quality and capability evidence through real Modbus TCP", async (context) => {
+  const application = await startVirtualPlc({
+    configPath: "./fixtures/air-station-pc-demo.sim.json",
+    restPort: 0,
+    modbusPort: 0,
+    autoTickSeconds: 0,
+  });
+  context.after(() => application.close());
+
+  const table = (await json(application.rest.url, "/api/point-table")).rows;
+  assert.equal(table.length, 391);
+  const quality = table.find((row) => row.parameterCode === "dataQuality");
+  const availability = table.find((row) => row.parameterCode === "capabilityAvailability");
+  assert.deepEqual(
+    [quality, availability].map((row) => ({
+      address: row?.address,
+      dataType: row?.dataType,
+      readWrite: row?.readWrite,
+      length: row?.length,
+    })),
+    [
+      { address: 4801, dataType: "u16", readWrite: "r", length: 1 },
+      { address: 4901, dataType: "u16", readWrite: "r", length: 1 },
+    ],
+  );
+  assertPointRangesDoNotOverlap(table);
+  assert.deepEqual((await pollPoint(application, quality)).registers, [1]);
+  assert.deepEqual((await pollPoint(application, availability)).registers, [1]);
+
+  const scenarioEvidence = [
+    ["BAD", 0, 1],
+    ["UNAVAILABLE", 1, 0],
+    ["INCREASE", 1, 1],
+    ["DECREASE", 1, 1],
+    ["HOLD", 1, 1],
+  ];
+  for (const [scenarioId, expectedQuality, expectedAvailability] of scenarioEvidence) {
+    await post(application.rest.url, "/api/scenario", { scenarioId });
+    await post(application.rest.url, "/api/tick", { seconds: 1 });
+    assert.deepEqual((await pollPoint(application, quality)).registers, [expectedQuality]);
+    assert.deepEqual((await pollPoint(application, availability)).registers, [expectedAvailability]);
+  }
+});
+
 test("VPLC-CONV-AT-004 loads refrigeration as a configuration identity on the same service and protocol implementation", async (context) => {
   const application = await startVirtualPlc({
     configPath: "./fixtures/refrigeration-station.sim.json",
@@ -142,6 +186,19 @@ async function pollPoint(application, row) {
     address: row.address,
     quantity: row.length,
   });
+}
+
+function assertPointRangesDoNotOverlap(rows) {
+  const ordered = [...rows].sort((left, right) => left.unitId - right.unitId || left.address - right.address);
+  for (let index = 1; index < ordered.length; index += 1) {
+    const previous = ordered[index - 1];
+    const current = ordered[index];
+    if (previous.unitId !== current.unitId) continue;
+    assert.ok(
+      previous.address + previous.length <= current.address,
+      `${previous.deviceId}.${previous.parameterCode} overlaps ${current.deviceId}.${current.parameterCode}`,
+    );
+  }
 }
 
 async function json(baseUrl, path) {

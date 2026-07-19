@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
+import { hubMaintenancePage } from "../src/hubMaintenancePage.mjs";
 import { startVirtualPlcHub } from "../src/projectHub.mjs";
 import { exchange, modbusReadRequest } from "./modbusClient.mjs";
 
@@ -75,6 +76,27 @@ test("HUB-AT-004 accepts fragmented Modbus TCP requests", async (context) => {
     chunks: [request.subarray(0, 5), request.subarray(5, 9), request.subarray(9)],
   });
   assert.equal(response.readUInt8(7), 3);
+});
+
+test("HUB-AT-005 scopes relative maintenance API requests and links to the selected project", () => {
+  const page = hubMaintenancePage("test-air");
+
+  assert.match(page, /new URL\(raw, window\.location\.href\)/);
+  assert.match(page, /url\.pathname\.startsWith\("\/api\/"\)/);
+  assert.match(page, /document\.querySelectorAll\("a\[href\]"\)/);
+  assert.match(page, /url\.searchParams\.set\("projectId", projectId\)/);
+});
+
+test("HUB-AT-006 shows project-neutral maintenance metrics", () => {
+  const page = hubMaintenancePage("test-air");
+
+  assert.match(page, /当前项目设备/);
+  assert.match(page, /当前项目点位/);
+  assert.match(page, /id="simulationStatus"/);
+  assert.match(page, /id="simulationStep"/);
+  assert.match(page, /id="modbusPortMetric"/);
+  assert.match(page, /id="modbusStatus"/);
+  assert.doesNotMatch(page, /母管压力|总流量|运行空压机|加载空压机/);
 });
 
 function registryForTests({ projectCount = 2 } = {}) {

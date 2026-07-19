@@ -515,6 +515,22 @@
       "name": "空压站总电表",
       "deviceTypeCode": "ElectricMeter",
       "modelVariant": "electric-meter"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4801,
+      "id": "process-quality",
+      "name": "过程数据质量",
+      "deviceTypeCode": "QualityIndicator",
+      "modelVariant": "data-quality"
+    },
+    {
+      "unitId": 1,
+      "registerBase": 4901,
+      "id": "capability-availability",
+      "name": "设备能力可用性",
+      "deviceTypeCode": "AvailabilityIndicator",
+      "modelVariant": "capability-availability"
     }
   ]
 }

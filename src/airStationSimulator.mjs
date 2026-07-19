@@ -170,6 +170,10 @@ export class AirStationSimulator {
       add(2, "current", "电流", { unit: "A", dataType: "f32" });
       add(4, "voltage", "电压", { unit: "V", dataType: "f32" });
       add(6, "electricity", "电量", { unit: "kWh", dataType: "f32" });
+    } else if (variant === "data-quality") {
+      add(0, "dataQuality", "数据质量", { value: 1, isExtension: true });
+    } else if (variant === "capability-availability") {
+      add(0, "capabilityAvailability", "能力可用性", { value: 1, isExtension: true });
     } else {
       add(0, "runStatus", "运行状态");
     }
@@ -466,6 +470,12 @@ export class AirStationSimulator {
           this.registry.setCodeValue(device.id, "current", this.process.totalCurrentA);
           this.registry.setCodeValue(device.id, "voltage", this.process.voltageV + stableWave(this.seconds, 53, 0.2) * 2);
           this.registry.setCodeValue(device.id, "electricity", this.process.electricityKwh);
+          break;
+        case "data-quality":
+          this.registry.setCodeValue(device.id, "dataQuality", this.processQuality === "GOOD" ? 1 : 0);
+          break;
+        case "capability-availability":
+          this.registry.setCodeValue(device.id, "capabilityAvailability", this.capabilityAvailability === "AVAILABLE" ? 1 : 0);
           break;
         default:
           break;

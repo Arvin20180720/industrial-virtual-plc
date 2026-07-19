@@ -35,7 +35,11 @@ const compressedAir = {
     name: "轻量空压站PC示范接口",
   },
   protocols: protocol("通用过程平台空压示范站-虚拟PLC-ModbusTCP", 15023),
-  devices: stationPlcDevices(compressedAirSource.devices),
+  devices: stationPlcDevices([
+    ...compressedAirSource.devices,
+    device(49, "process-quality", "过程数据质量", "QualityIndicator", "data-quality"),
+    device(50, "capability-availability", "设备能力可用性", "AvailabilityIndicator", "capability-availability"),
+  ]),
 };
 
 const refrigeration = {

@@ -15,17 +15,17 @@ test("PURIFICATION-VPLC-R1-AT-001 loads three purification lines through the can
   assert.equal(state.domain, "purification");
   assert.equal(state.station.id, "virtual-purification-station-baotou-001");
   assert.equal(state.summary.lineCount, 3);
-  assert.equal(state.summary.deviceCount, 27);
-  assert.equal(state.summary.tagCount, 311);
+  assert.equal(state.summary.deviceCount, 39);
+  assert.equal(state.summary.tagCount, 788);
   assert.deepEqual(state.lines.map((line) => line.processType), ["dry", "semi_dry", "combined"]);
 });
 
 test("PURIFICATION-VPLC-R1-AT-002 exports one stable non-overlapping Modbus point source", async () => {
   const simulator = createStationSimulator(await loadConfig());
   const table = simulator.getPointTable();
-  assert.equal(table.length, 311);
+  assert.equal(table.length, 788);
   assert.equal(table.filter((row) => row.remark.includes("六算法工程案例信号")).length, 68);
-  assert.equal(table.filter((row) => !row.remark.includes("六算法工程案例信号")).length, 243);
+  assert.equal(table.filter((row) => !row.remark.includes("六算法工程案例信号")).length, 720);
   assert.deepEqual([...new Set(table.map((row) => row.unitId))], [1]);
   assert.ok(table.every((row) => row.protocol === "ModbusTCP" && row.host === "127.0.0.1" && row.port === 15022));
   assert.ok(table.some((row) => row.parameterCode === "outletHf" && row.unit === "mg/Nm3"));
@@ -114,7 +114,7 @@ test("PURIFICATION-VPLC-R1-AT-006 serves the exported purification value through
   const state = await json(application.rest.url, "/api/state");
   const pointTable = (await json(application.rest.url, "/api/point-table")).rows;
   assert.equal(state.summary.lineCount, 3);
-  assert.equal(pointTable.length, 311);
+  assert.equal(pointTable.length, 788);
   const outletHf = pointTable.find((row) =>
     row.deviceId === "purification-line-01-process" && row.parameterCode === "outletHf");
   assert.ok(outletHf);
@@ -156,6 +156,143 @@ test("PURIFICATION-VPLC-R2-AT-001 exports all six-algorithm contract roles with 
     assert.ok(tag, `${role} must be registered`);
     assert.ok(Number.isFinite(Number(tag.value)), `${role} must have a deterministic numeric value`);
   }
+});
+
+test("PURIFICATION-VPLC-R3-AT-001 exposes the functional raw-data contract on every purification line", async () => {
+  const simulator = createStationSimulator(await loadConfig());
+  const table = simulator.getPointTable();
+  const requiredDeviceTypes = [
+    "PotlineCollectionTelemetry",
+    "PurificationMeteringPanel",
+    "PneumaticTransportSystem",
+    "PurificationUtilitySystem",
+  ];
+  for (const deviceTypeCode of requiredDeviceTypes) {
+    assert.equal(
+      new Set(table.filter((row) => row.deviceTypeCode === deviceTypeCode).map((row) => row.deviceId)).size,
+      3,
+      `${deviceTypeCode} must exist once per purification line`,
+    );
+  }
+  const requiredCodes = [
+    "fanSpeed",
+    "fanRunStatus",
+    "fanControlModeStatus",
+    "fanDamperFeedback",
+    "fanMotorCurrentA",
+    "fanMotorEnergy",
+    "fanInterlockReason",
+    "fanFrequencyFeedback",
+    "fanFrequencySetpoint",
+    "feedTotal",
+    "filterInletStaticPressure",
+    "filterOutletStaticPressure",
+    "pulseEventSequence",
+    "airPressureBeforePulse",
+    "airPressureAfterPulseRaw",
+    "pulseEventTimestamp",
+    "pulseAirFlow",
+    "ashDischargeTotal",
+    "cemsTemperature",
+    "cemsPressure",
+    "cemsMoisture",
+    "potBranch01ActualFlow",
+    "potBranch01ValveFeedback",
+    "capturedFlueGasFlow",
+    "collectionMainDuctPressure",
+    "collectionActualFlow",
+    "flueGasActualFlow",
+    "flueGasMoisture",
+    "reactorInletStaticPressure",
+    "reactorOutletStaticPressure",
+    "towerInletPressure",
+    "towerOutletPressure",
+    "sprayWaterTotal",
+    "tailAshTotal",
+    "transportMaterialTotal",
+    "transportAirTotal",
+    "airCompressorEnergy",
+    "utilityAirTotal",
+    "circulationWaterTotal",
+  ];
+  for (const lineNumber of ["01", "02", "03"]) {
+    const rows = table.filter((row) => row.deviceId.startsWith(`purification-line-${lineNumber}-`));
+    const codes = new Set(rows.map((row) => row.parameterCode));
+    for (const code of requiredCodes) assert.ok(codes.has(code), `${lineNumber} missing ${code}`);
+  }
+  assert.ok(table.every((row) => row.transportSource === "modbus"));
+});
+
+test("PURIFICATION-VPLC-R3-AT-002 labels PLC, CEMS, meter, LIMS, config and derived semantics without fake fallback", async () => {
+  const simulator = createStationSimulator(await loadConfig());
+  const table = simulator.getPointTable();
+  const byCode = (code) => table.find((row) => row.parameterCode === code);
+  assert.equal(byCode("potBranch01ActualFlow").semanticSource, "plc");
+  assert.equal(byCode("outletHf").semanticSource, "plc");
+  assert.ok(table.some((row) => row.parameterCode === "outletHf" && row.semanticSource === "cems"));
+  assert.equal(byCode("hfLowVoltageEnergy").semanticSource, "meter");
+  assert.equal(byCode("laboratory_fluoride_rate").semanticSource, "lims");
+  assert.equal(byCode("fan_curve_status").semanticSource, "config");
+  assert.equal(byCode("fan_efficiency").semanticSource, "edge_derived");
+  assert.equal(byCode("fan_efficiency").formulaVersion, "baotou-functional-derived-v1");
+  assert.deepEqual(byCode("fan_efficiency").sourceRoles, ["system_total_flow", "fan_total_pressure", "motor_power"]);
+});
+
+test("PURIFICATION-VPLC-R3-AT-003 advances cumulative meters and preserves writable actuator feedback", async () => {
+  const simulator = createStationSimulator(await loadConfig());
+  const cumulativeCodes = [
+    "fanMotorEnergy",
+    "feedTotal",
+    "sprayWaterTotal",
+    "tailAshTotal",
+    "transportMaterialTotal",
+    "utilityAirTotal",
+    "airCompressorEnergy",
+    "circulationWaterTotal",
+  ];
+  const before = new Map(cumulativeCodes.map((code) => {
+    const tag = simulator.getTags({ parameterCode: code })[0];
+    return [tag.id, Number(tag.value)];
+  }));
+  simulator.tick(600);
+  for (const [id, value] of before) assert.ok(Number(simulator.getTag(id).value) > value, `${id} must increase`);
+
+  const damperSetpoint = simulator.getTags({
+    deviceId: "purification-line-01-fan",
+    parameterCode: "fanDamperSetpoint",
+  })[0];
+  simulator.writeTag(damperSetpoint.id, 71);
+  simulator.tick(30);
+  assert.equal(Number(simulator.getTag(damperSetpoint.id).value), 71);
+  const damperFeedback = simulator.getTags({
+    deviceId: "purification-line-01-fan",
+    parameterCode: "fanDamperFeedback",
+  })[0];
+  assert.ok(Math.abs(Number(damperFeedback.value) - 71) < 0.1);
+});
+
+test("PURIFICATION-VPLC-R3-AT-004 drives raw evidence for bag leak and data-quality scenarios", async () => {
+  const simulator = createStationSimulator(await loadConfig());
+  simulator.setScenario("BAG_LEAK");
+  simulator.tick(120);
+  const inlet = simulator.getTags({
+    deviceId: "purification-line-02-bagFilter",
+    parameterCode: "filterInletStaticPressure",
+  })[0];
+  const outlet = simulator.getTags({
+    deviceId: "purification-line-02-bagFilter",
+    parameterCode: "filterOutletStaticPressure",
+  })[0];
+  assert.ok(Math.abs(Number(outlet.value) - Number(inlet.value)) < 900);
+  assert.equal(simulator.getTags({
+    deviceId: "purification-line-02-bagFilter",
+    parameterCode: "bagLeakStatus",
+  })[0].value, 1);
+
+  simulator.setScenario("CEMS_BAD");
+  const cemsQuality = simulator.getTags({ parameterCode: "cemsMoisture" })
+    .filter((tag) => tag.deviceTypeCode === "CemsAnalyzer");
+  assert.ok(cemsQuality.every((tag) => tag.quality === "Bad"));
 });
 
 async function pollPoint(application, row) {

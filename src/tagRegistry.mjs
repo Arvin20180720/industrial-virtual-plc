@@ -24,6 +24,10 @@ export class TagRegistry {
       dataType: definition.dataType || "u16",
       readWrite: definition.readWrite || "r",
       isExtension: Boolean(definition.isExtension),
+      transportSource: definition.transportSource || "modbus",
+      semanticSource: definition.semanticSource || "plc",
+      formulaVersion: definition.formulaVersion || "",
+      sourceRoles: Array.isArray(definition.sourceRoles) ? [...definition.sourceRoles] : [],
       quality: "Good",
       timestamp: new Date().toISOString(),
       modbus: {
@@ -146,6 +150,10 @@ export class TagRegistry {
       parameterCode: tag.parameterCode,
       unit: tag.unit,
       isExtension: tag.isExtension,
+      transportSource: tag.transportSource,
+      semanticSource: tag.semanticSource,
+      formulaVersion: tag.formulaVersion,
+      sourceRoles: tag.sourceRoles,
       remark: tag.remark,
     }));
   }
@@ -191,6 +199,10 @@ export function pointTableToCsv(rows) {
     "parameterCode",
     "unit",
     "isExtension",
+    "transportSource",
+    "semanticSource",
+    "formulaVersion",
+    "sourceRoles",
     "remark",
   ];
 

@@ -32,7 +32,7 @@ await mkdir(logDirectory, { recursive: true });
 await writeFile(launchAgentPath, launchAgentPlist(), "utf8");
 
 await execFileAsync("launchctl", ["bootout", `gui/${uid}/${label}`]).catch(() => {});
-await execFileAsync("launchctl", ["bootstrap", `gui/${uid}`, launchAgentPath]);
+await bootstrapLaunchAgent();
 await execFileAsync("launchctl", ["enable", `gui/${uid}/${label}`]);
 await execFileAsync("launchctl", ["kickstart", "-k", `gui/${uid}/${label}`]);
 
@@ -40,6 +40,20 @@ console.log(`Installed ${label}`);
 console.log("Management: http://127.0.0.1:18880");
 console.log("Projects: 8");
 console.log("Modbus TCP: 15020-15027");
+
+async function bootstrapLaunchAgent() {
+  let lastError;
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      await execFileAsync("launchctl", ["bootstrap", `gui/${uid}`, launchAgentPath]);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, attempt * 250));
+    }
+  }
+  throw lastError;
+}
 
 function launchAgentPlist() {
   const node = join(home, ".local", "bin", "node");

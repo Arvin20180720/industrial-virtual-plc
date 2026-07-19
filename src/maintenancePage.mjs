@@ -188,12 +188,12 @@ export function maintenancePage() {
     </header>
 
     <section class="status-row">
-      <div class="metric"><span>设备</span><strong id="deviceCount">-</strong></div>
-      <div class="metric"><span>点位</span><strong id="tagCount">-</strong></div>
-      <div class="metric"><span>母管压力</span><strong id="airPressure">-</strong><em>bar</em></div>
-      <div class="metric"><span>总流量</span><strong id="airFlow">-</strong><em>m3/min</em></div>
-      <div class="metric"><span>运行空压机</span><strong id="runningCompressors">-</strong></div>
-      <div class="metric"><span>加载空压机</span><strong id="loadedCompressors">-</strong></div>
+      <div class="metric"><span>当前项目设备</span><strong id="deviceCount">-</strong><em>台/套</em></div>
+      <div class="metric"><span>当前项目点位</span><strong id="tagCount">-</strong><em>点</em></div>
+      <div class="metric"><span>仿真状态</span><strong id="simulationStatus">-</strong></div>
+      <div class="metric"><span>仿真步长</span><strong id="simulationStep">-</strong><em>秒</em></div>
+      <div class="metric"><span>Modbus 端口</span><strong id="modbusPortMetric">-</strong></div>
+      <div class="metric"><span>通讯状态</span><strong id="modbusStatus">-</strong></div>
     </section>
 
     <section class="layout">
@@ -341,10 +341,10 @@ export function maintenancePage() {
       const modbus = service.modbus || {};
       document.getElementById("deviceCount").textContent = summary.deviceCount ?? "-";
       document.getElementById("tagCount").textContent = summary.tagCount ?? "-";
-      document.getElementById("runningCompressors").textContent = summary.runningCompressors ?? "-";
-      document.getElementById("loadedCompressors").textContent = summary.loadedCompressors ?? "-";
-      document.getElementById("airPressure").textContent = formatNumber(state && state.process && state.process.pressureBar);
-      document.getElementById("airFlow").textContent = formatNumber(state && state.process && state.process.supplyFlowM3Min);
+      document.getElementById("simulationStatus").textContent = service.autoTick && service.autoTick.running ? "运行中" : "已暂停";
+      document.getElementById("simulationStep").textContent = formatNumber(service.autoTick && service.autoTick.seconds);
+      document.getElementById("modbusPortMetric").textContent = modbus.port || "-";
+      document.getElementById("modbusStatus").textContent = modbus.running ? "输出中" : "已停用";
       document.getElementById("restAddress").textContent = "http://" + service.restHost + ":" + service.restPort;
       document.getElementById("modbusBindAddress").textContent = (modbus.bindHost || modbus.host || "-") + ":" + (modbus.port || 15020);
       if (document.activeElement !== modbusHost) modbusHost.value = displayHost(modbus.host);

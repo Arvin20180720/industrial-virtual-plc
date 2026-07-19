@@ -15,17 +15,18 @@ export function hubMaintenancePage(defaultProjectId) {
       const nativeFetch = window.fetch.bind(window);
       window.fetch = (input, init) => {
         const raw = typeof input === "string" ? input : input.url;
-        if (raw.startsWith("/api/") && raw !== "/api/projects") {
-          const url = new URL(raw, window.location.origin);
+        const url = new URL(raw, window.location.href);
+        if (url.origin === window.location.origin && url.pathname.startsWith("/api/") && url.pathname !== "/api/projects") {
           if (!url.searchParams.has("projectId")) url.searchParams.set("projectId", projectId);
-          input = typeof input === "string" ? url.pathname + url.search : new Request(url, input);
+          input = typeof input === "string" ? url.pathname + url.search + url.hash : new Request(url, input);
         }
         return nativeFetch(input, init);
       };
-      for (const anchor of document.querySelectorAll('a[href^="/api/"]')) {
-        const url = new URL(anchor.getAttribute("href"), window.location.origin);
+      for (const anchor of document.querySelectorAll("a[href]")) {
+        const url = new URL(anchor.getAttribute("href"), window.location.href);
+        if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/") || url.pathname === "/api/projects") continue;
         url.searchParams.set("projectId", projectId);
-        anchor.setAttribute("href", url.pathname + url.search);
+        anchor.setAttribute("href", url.pathname + url.search + url.hash);
       }
       nativeFetch("/api/projects")
         .then((response) => response.json())
