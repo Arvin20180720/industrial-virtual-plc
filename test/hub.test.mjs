@@ -15,6 +15,8 @@ test("HUB-AT-001 loads the eight declared projects with unique Modbus endpoints"
   assert.equal(new Set(registry.projects.map((project) => project.id)).size, 8);
   assert.equal(new Set(registry.projects.map((project) => project.modbus.port)).size, 8);
   assert.deepEqual(registry.projects.map((project) => project.modbus.port), [15020, 15021, 15022, 15023, 15024, 15025, 15026, 15027]);
+  assert.equal(registry.service.modbusPublicHost, undefined);
+  assert.ok(registry.projects.every((project) => project.modbus.bindHost === "0.0.0.0"));
 });
 
 test("HUB-AT-002 serves two isolated projects through one HTTP endpoint", async (context) => {
@@ -38,6 +40,23 @@ test("HUB-AT-002 serves two isolated projects through one HTTP endpoint", async 
   const refrigerationAfter = await json(hub.rest.url, "/api/projects/test-refrigeration/state");
   assert.notEqual(airAfter.process.quality, "BAD");
   assert.equal(refrigerationAfter.process.quality, "BAD");
+});
+
+test("HUB-AT-002A ignores a stale service address and publishes the current LAN address", async (context) => {
+  const registry = registryForTests();
+  registry.service.modbusPublicHost = "192.0.2.10";
+  for (const project of registry.projects) delete project.modbus.publicHost;
+  const hub = await startVirtualPlcHub({
+    port: 0,
+    registry,
+    networkAccess: () => ({
+      preferredAddress: "192.0.2.20",
+      addresses: [{ interface: "en0", address: "192.0.2.20" }],
+    }),
+  });
+  context.after(() => hub.close());
+
+  assert.deepEqual(hub.listProjects().map((project) => project.modbus.host), ["192.0.2.20", "192.0.2.20"]);
 });
 
 test("HUB-AT-003 rejects duplicate project identities and fixed endpoints", async () => {

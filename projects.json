@@ -14,7 +14,6 @@
       "autoTickSeconds": 1,
       "modbus": {
         "bindHost": "0.0.0.0",
-        "publicHost": "127.0.0.1",
         "port": 15020
       }
     },
@@ -26,7 +25,6 @@
       "autoTickSeconds": 1,
       "modbus": {
         "bindHost": "0.0.0.0",
-        "publicHost": "127.0.0.1",
         "port": 15021
       }
     },
@@ -38,7 +36,6 @@
       "autoTickSeconds": 1,
       "modbus": {
         "bindHost": "0.0.0.0",
-        "publicHost": "127.0.0.1",
         "port": 15022
       }
     },
@@ -50,7 +47,6 @@
       "autoTickSeconds": 1,
       "modbus": {
         "bindHost": "0.0.0.0",
-        "publicHost": "127.0.0.1",
         "port": 15023
       }
     },
@@ -62,7 +58,6 @@
       "autoTickSeconds": 1,
       "modbus": {
         "bindHost": "0.0.0.0",
-        "publicHost": "127.0.0.1",
         "port": 15024
       }
     },
@@ -74,7 +69,6 @@
       "autoTickSeconds": 1,
       "modbus": {
         "bindHost": "0.0.0.0",
-        "publicHost": "127.0.0.1",
         "port": 15025
       }
     },
@@ -86,7 +80,6 @@
       "autoTickSeconds": 1,
       "modbus": {
         "bindHost": "0.0.0.0",
-        "publicHost": "127.0.0.1",
         "port": 15026
       }
     },
@@ -98,7 +91,6 @@
       "autoTickSeconds": 1,
       "modbus": {
         "bindHost": "0.0.0.0",
-        "publicHost": "127.0.0.1",
         "port": 15027
       }
     }

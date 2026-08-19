@@ -2,8 +2,9 @@ import { createServer } from "node:http";
 
 import { createHttpRequestHandler } from "./httpServer.mjs";
 import { hubMaintenancePage } from "./hubMaintenancePage.mjs";
+import { currentNetworkAccess } from "./networkAccess.mjs";
 
-export function createHubHttpServer(hub) {
+export function createHubHttpServer(hub, { networkAccess = currentNetworkAccess } = {}) {
   const handlers = new Map(
     hub.projects.map((project) => [project.id, createHttpRequestHandler(project.simulator, project.controls)]),
   );
@@ -27,6 +28,12 @@ export function createHubHttpServer(hub) {
         schemaVersion: hub.schemaVersion,
         serviceVersion: hub.serviceVersion,
         projects: hub.listProjects(),
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/api/network-addresses") {
+      return sendJson(response, 200, {
+        schemaVersion: "virtual-plc-network-addresses.v1",
+        ...networkAccess(),
       });
     }
 

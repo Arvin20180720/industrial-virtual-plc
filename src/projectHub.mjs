@@ -3,6 +3,7 @@ import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createHubHttpServer } from "./hubHttpServer.mjs";
+import { currentNetworkAccess } from "./networkAccess.mjs";
 import { createModbusTcpServer } from "./protocols/modbusServer.mjs";
 import { createStationSimulator } from "./simulatorFactory.mjs";
 
@@ -13,6 +14,7 @@ export async function startVirtualPlcHub({
   registryPath = process.env.VPLC_PROJECTS_PATH || "./projects.json",
   host,
   port,
+  networkAccess = currentNetworkAccess,
 } = {}) {
   const loaded = registry || JSON.parse(await readFile(resolvePath(registryPath), "utf8"));
   validateRegistry(loaded);
@@ -20,13 +22,19 @@ export async function startVirtualPlcHub({
   const projects = [];
   let actualRestPort = numericOption(port, process.env.VPLC_REST_PORT, loaded.service?.port ?? 18880);
   const restHost = host || process.env.VPLC_HOST || loaded.service?.host || "127.0.0.1";
+  const network = networkAccess();
+  const currentAddresses = new Set((network.addresses || []).map((entry) => entry.address));
+  const configuredPublicHost = process.env.VPLC_MODBUS_PUBLIC_HOST || loaded.service?.modbusPublicHost;
+  const modbusPublicHost = configuredPublicHost && currentAddresses.has(configuredPublicHost)
+    ? configuredPublicHost
+    : network.preferredAddress;
   const tickIntervalMs = numericOption(undefined, process.env.VPLC_AUTO_TICK_INTERVAL_MS, loaded.service?.tickIntervalMs ?? 1000);
   let timer = null;
   let closed = false;
 
   try {
     for (const definition of loaded.projects) {
-      projects.push(await createProjectRuntime(definition, registryDirectory, () => actualRestPort, restHost));
+      projects.push(await createProjectRuntime(definition, registryDirectory, () => actualRestPort, restHost, modbusPublicHost));
     }
   } catch (error) {
     await Promise.allSettled(projects.map((project) => project.close()));
@@ -81,12 +89,12 @@ export async function startVirtualPlcHub({
   });
 }
 
-async function createProjectRuntime(definition, registryDirectory, getRestPort, restHost) {
+async function createProjectRuntime(definition, registryDirectory, getRestPort, restHost, defaultModbusPublicHost) {
   const configPath = resolveFrom(registryDirectory, definition.configPath);
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const simulator = createStationSimulator(config);
   const bindHost = definition.modbus.bindHost || "127.0.0.1";
-  const publicHost = definition.modbus.publicHost || (isWildcardHost(bindHost) ? "127.0.0.1" : bindHost);
+  const publicHost = definition.modbus.publicHost || defaultModbusPublicHost || (isWildcardHost(bindHost) ? "127.0.0.1" : bindHost);
   const requestedPort = Number(definition.modbus.port);
   simulator.updateProtocol({ host: publicHost, bindHost, port: requestedPort });
   let modbusServer = createModbusTcpServer({ simulator, host: bindHost, port: requestedPort });
