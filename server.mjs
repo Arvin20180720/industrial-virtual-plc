@@ -3,6 +3,7 @@ import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { createHttpServer } from "./src/httpServer.mjs";
+import { createPurificationHttpAdapter, loadPurificationHttpContract } from "./src/purificationHttpAdapter.mjs";
 import { createModbusTcpServer } from "./src/protocols/modbusServer.mjs";
 import { createStationSimulator } from "./src/simulatorFactory.mjs";
 
@@ -18,6 +19,7 @@ export async function startVirtualPlc({
   modbusPort,
   autoTickSeconds,
   autoTickIntervalMs,
+  httpContractPath = process.env.VPLC_HTTP_CONTRACT_PATH,
 } = {}) {
   const resolvedConfig = config || JSON.parse(await readFile(resolveConfigPath(configPath), "utf8"));
   const simulator = createStationSimulator(resolvedConfig);
@@ -34,6 +36,8 @@ export async function startVirtualPlc({
   let tickTimer = null;
   let closed = false;
   let actualRestPort = configuredRestPort;
+  const purificationHttpContract = await loadPurificationHttpContract(httpContractPath);
+  const purificationHttp = createPurificationHttpAdapter({ simulator, contract: purificationHttpContract });
 
   const controls = {
     getRestHost: () => configuredHost,
@@ -50,6 +54,7 @@ export async function startVirtualPlc({
     startModbus,
     stopModbus,
     configureModbus,
+    purificationHttp,
   };
   const httpServer = createHttpServer(simulator, controls);
 

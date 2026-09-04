@@ -9,7 +9,7 @@ async function main() {
   const hub = await startVirtualPlcHub();
   console.log(`Industrial Virtual PLC listening on ${hub.rest.url}`);
   for (const project of hub.listProjects()) {
-    console.log(`${project.id}: ${project.name} -> ${project.modbus.bindHost}:${project.modbus.port}`);
+    console.log(`${project.id}: ${project.name} -> ${project.modbus.host}:${project.modbus.port} (listen ${project.modbus.bindHost}:${project.modbus.port})`);
   }
   let shuttingDown = false;
   const shutdown = async () => {

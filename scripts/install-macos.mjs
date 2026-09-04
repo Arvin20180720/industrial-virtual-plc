@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFile } from "node:child_process";
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,7 @@ const applicationRoot = join(home, "Library", "Application Support", "Industrial
 const stagingRoot = `${applicationRoot}.staging`;
 const launchAgentPath = join(home, "Library", "LaunchAgents", `${label}.plist`);
 const logDirectory = join(home, "Library", "Logs", "IndustrialVirtualPLC");
+const registry = JSON.parse(await readFile(join(root, "projects.json"), "utf8"));
 
 if (process.platform !== "darwin") throw new Error("This installer only supports macOS.");
 if (!Number.isInteger(uid)) throw new Error("Unable to determine the current macOS user id.");
@@ -39,7 +40,7 @@ await execFileAsync("launchctl", ["kickstart", "-k", `gui/${uid}/${label}`]);
 console.log(`Installed ${label}`);
 console.log("Management: http://127.0.0.1:18880");
 console.log("Projects: 8");
-console.log("Modbus TCP: 15020-15027");
+console.log(`Modbus TCP: ${registry.service?.modbusPublicHost || "see projects.json"}:15020-15027`);
 
 async function bootstrapLaunchAgent() {
   let lastError;

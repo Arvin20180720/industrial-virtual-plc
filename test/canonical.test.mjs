@@ -41,10 +41,10 @@ test("VPLC-CONV-AT-002 preserves the realistic compressed-air model and installe
   assert.equal(state.domain, "compressed-air");
   assert.equal(state.station.id, "virtual-air-station-demo-001");
   assert.equal(state.summary.deviceCount, 48);
-  assert.equal(state.summary.tagCount, 389);
+  assert.equal(state.summary.tagCount, 300);
   assert.equal(runtime.service.restPort, application.rest.port);
   assert.equal(runtime.service.modbus.port, application.modbus.port);
-  assert.equal(pointTable.rows.length, 389);
+  assert.equal(pointTable.rows.length, 300);
   assert.ok(pointTable.rows.every((row) => row.port === application.modbus.port));
 });
 
@@ -60,7 +60,7 @@ test("VPLC-CONV-AT-003 serves compressed-air values through the preserved Modbus
   assert.equal(result.registers.length, pressure.length);
 });
 
-test("VPLC-CONV-AT-003A exposes compressed-air quality and capability evidence through real Modbus TCP", async (context) => {
+test("VPLC-CONV-AT-003A keeps upper-layer quality and capability decisions out of PLC registers", async (context) => {
   const application = await startVirtualPlc({
     configPath: "./fixtures/air-station-pc-demo.sim.json",
     restPort: 0,
@@ -70,38 +70,15 @@ test("VPLC-CONV-AT-003A exposes compressed-air quality and capability evidence t
   context.after(() => application.close());
 
   const table = (await json(application.rest.url, "/api/point-table")).rows;
-  assert.equal(table.length, 391);
-  const quality = table.find((row) => row.parameterCode === "dataQuality");
-  const availability = table.find((row) => row.parameterCode === "capabilityAvailability");
-  assert.deepEqual(
-    [quality, availability].map((row) => ({
-      address: row?.address,
-      dataType: row?.dataType,
-      readWrite: row?.readWrite,
-      length: row?.length,
-    })),
-    [
-      { address: 4801, dataType: "u16", readWrite: "r", length: 1 },
-      { address: 4901, dataType: "u16", readWrite: "r", length: 1 },
-    ],
-  );
+  assert.equal(table.length, 300);
+  assert.equal(table.some((row) => row.parameterCode === "dataQuality"), false);
+  assert.equal(table.some((row) => row.parameterCode === "capabilityAvailability"), false);
   assertPointRangesDoNotOverlap(table);
-  assert.deepEqual((await pollPoint(application, quality)).registers, [1]);
-  assert.deepEqual((await pollPoint(application, availability)).registers, [1]);
 
-  const scenarioEvidence = [
-    ["BAD", 0, 1],
-    ["UNAVAILABLE", 1, 0],
-    ["INCREASE", 1, 1],
-    ["DECREASE", 1, 1],
-    ["HOLD", 1, 1],
-  ];
-  for (const [scenarioId, expectedQuality, expectedAvailability] of scenarioEvidence) {
-    await post(application.rest.url, "/api/scenario", { scenarioId });
-    await post(application.rest.url, "/api/tick", { seconds: 1 });
-    assert.deepEqual((await pollPoint(application, quality)).registers, [expectedQuality]);
-    assert.deepEqual((await pollPoint(application, availability)).registers, [expectedAvailability]);
-  }
+  const bad = (await post(application.rest.url, "/api/scenario", { scenarioId: "BAD" })).state;
+  const unavailable = (await post(application.rest.url, "/api/scenario", { scenarioId: "UNAVAILABLE" })).state;
+  assert.equal(bad.process.quality, "BAD");
+  assert.equal(unavailable.process.capabilityAvailability, "UNAVAILABLE");
 });
 
 test("VPLC-CONV-AT-004 loads refrigeration as a configuration identity on the same service and protocol implementation", async (context) => {

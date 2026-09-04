@@ -428,6 +428,28 @@ export class PurificationStationSimulator {
       float(32, "desulLowVoltageEnergy", "脱硫低压累计电量", "kWh", { semanticSource: "meter", isExtension: true });
       add(34, "dataQuality", "工艺计量数据质量", { isExtension: true });
       add(35, "heartbeatSequence", "工艺计量心跳序号", { isExtension: true });
+      float(36, "qualifiedAluminumOutputRate", "MES合格铝产量", "t/h", { semanticSource: "mes", isExtension: true });
+      float(38, "qualifiedAluminumOutputTotal", "MES合格铝累计产量", "t", { semanticSource: "mes", isExtension: true });
+      float(40, "freshAluminaSiloEffectiveHeight", "新鲜氧化铝仓有效高度", "m", { semanticSource: "config", isExtension: true });
+      float(42, "loadedAluminaSiloEffectiveHeight", "载氟氧化铝仓有效高度", "m", { semanticSource: "config", isExtension: true });
+      float(44, "freshAluminaLevelMeters", "新鲜氧化铝仓实际料位", "m", {
+        semanticSource: "edge_derived",
+        formulaVersion: "baotou-silo-level-v1",
+        sourceRoles: ["fresh_alumina_silo_level", "fresh_alumina_silo_effective_height"],
+        isExtension: true,
+      });
+      float(46, "loadedAluminaLevelMeters", "载氟氧化铝仓实际料位", "m", {
+        semanticSource: "edge_derived",
+        formulaVersion: "baotou-silo-level-v1",
+        sourceRoles: ["loaded_alumina_silo_level", "loaded_alumina_silo_effective_height"],
+        isExtension: true,
+      });
+      float(48, "hfFilterAirFlow", "脱氟除尘器瞬时气耗", "Nm3/h", { semanticSource: "meter", isExtension: true });
+      float(50, "hfFilterAirTotal", "脱氟除尘器累计气耗", "Nm3", { semanticSource: "meter", isExtension: true });
+      float(52, "desulFilterAirFlow", "脱硫除尘器瞬时气耗", "Nm3/h", { semanticSource: "meter", isExtension: true });
+      float(54, "desulFilterAirTotal", "脱硫除尘器累计气耗", "Nm3", { semanticSource: "meter", isExtension: true });
+      float(56, "desulTowerAirFlow", "半干法脱硫塔瞬时气耗", "Nm3/h", { semanticSource: "meter", isExtension: true });
+      float(58, "desulTowerAirTotal", "半干法脱硫塔累计气耗", "Nm3", { semanticSource: "meter", isExtension: true });
       return;
     }
 
@@ -760,10 +782,23 @@ export class PurificationStationSimulator {
     }
 
     const utilityAirFlow = round(process.instrumentAirConsumptionNm3Min * 60 * 1.18, 2);
+    const hfFilterAirFlow = round(utilityAirFlow * 0.42, 2);
+    const desulFilterAirFlow = round(utilityAirFlow * 0.35, 2);
+    const desulTowerAirFlow = ["semi_dry", "combined"].includes(line.processType)
+      ? round(utilityAirFlow * 0.23, 2)
+      : 0;
+    const qualifiedAluminumOutputRate = round(
+      Number(line.qualifiedAluminumOutputRateTh || 30) * line.loadFactor,
+      3,
+    );
     const compressorPower = utility.state === "fault" ? 0 : round(82 + utilityAirFlow * 0.035, 2);
     const circulationWaterFlow = utility.state === "fault" ? 0 : round(680 + line.loadFactor * 120, 2);
     const circulationPumpPower = utility.state === "fault" ? 0 : round(74 + circulationWaterFlow * 0.045, 2);
     line.totals.utilityAirNm3 += utilityAirFlow * elapsed / 3_600;
+    line.totals.qualifiedAluminumOutputT += qualifiedAluminumOutputRate * elapsed / 3_600;
+    line.totals.hfFilterAirNm3 += hfFilterAirFlow * elapsed / 3_600;
+    line.totals.desulFilterAirNm3 += desulFilterAirFlow * elapsed / 3_600;
+    line.totals.desulTowerAirNm3 += desulTowerAirFlow * elapsed / 3_600;
     line.totals.utilityCompressorEnergyKwh += compressorPower * elapsed / 3_600;
     line.totals.circulationWaterM3 += circulationWaterFlow * elapsed / 3_600;
     line.totals.circulationPumpEnergyKwh += circulationPumpPower * elapsed / 3_600;
@@ -780,6 +815,10 @@ export class PurificationStationSimulator {
       transportAirFlow,
       transportPumpPower,
       utilityAirFlow,
+      qualifiedAluminumOutputRate,
+      hfFilterAirFlow,
+      desulFilterAirFlow,
+      desulTowerAirFlow,
       compressorPower,
       circulationWaterFlow,
       circulationPumpPower,
@@ -955,6 +994,19 @@ export class PurificationStationSimulator {
         desulLowVoltageEnergy: round(line.totals.desulLowVoltageKwh, 4),
         dataQuality: quality === "Good" ? 1 : 0,
         heartbeatSequence: heartbeat,
+        qualifiedAluminumOutputRate: runtime.qualifiedAluminumOutputRate || 0,
+        qualifiedAluminumOutputTotal: round(line.totals.qualifiedAluminumOutputT, 4),
+        freshAluminaSiloEffectiveHeight: Number(line.freshAluminaSiloEffectiveHeightM || 10),
+        loadedAluminaSiloEffectiveHeight: Number(line.loadedAluminaSiloEffectiveHeightM || 9),
+        freshAluminaLevelMeters: alumina.siloLevel * Number(line.freshAluminaSiloEffectiveHeightM || 10) / 100,
+        loadedAluminaLevelMeters: clamp(alumina.siloLevel - 4, 0, 100)
+          * Number(line.loadedAluminaSiloEffectiveHeightM || 9) / 100,
+        hfFilterAirFlow: runtime.hfFilterAirFlow || 0,
+        hfFilterAirTotal: round(line.totals.hfFilterAirNm3, 4),
+        desulFilterAirFlow: runtime.desulFilterAirFlow || 0,
+        desulFilterAirTotal: round(line.totals.desulFilterAirNm3, 4),
+        desulTowerAirFlow: runtime.desulTowerAirFlow || 0,
+        desulTowerAirTotal: round(line.totals.desulTowerAirNm3, 4),
       },
       transport: {
         runStatus: statusCode(transport),
@@ -1319,6 +1371,10 @@ function initialLineTotals() {
     transportMaterialKg: 0,
     transportAirNm3: 0,
     utilityAirNm3: 0,
+    qualifiedAluminumOutputT: 0,
+    hfFilterAirNm3: 0,
+    desulFilterAirNm3: 0,
+    desulTowerAirNm3: 0,
     utilityCompressorEnergyKwh: 0,
     circulationWaterM3: 0,
     circulationPumpEnergyKwh: 0,

@@ -16,22 +16,28 @@ test("PURIFICATION-VPLC-R1-AT-001 loads three purification lines through the can
   assert.equal(state.station.id, "virtual-purification-station-baotou-001");
   assert.equal(state.summary.lineCount, 3);
   assert.equal(state.summary.deviceCount, 39);
-  assert.equal(state.summary.tagCount, 788);
-  assert.deepEqual(state.lines.map((line) => line.processType), ["dry", "semi_dry", "combined"]);
+  assert.equal(state.summary.tagCount, 824);
+  assert.deepEqual(state.lines.map((line) => line.processType), ["semi_dry", "dry", "dry"]);
 });
 
 test("PURIFICATION-VPLC-R1-AT-002 exports one stable non-overlapping Modbus point source", async () => {
   const simulator = createStationSimulator(await loadConfig());
   const table = simulator.getPointTable();
-  assert.equal(table.length, 788);
+  assert.equal(table.length, 824);
   assert.equal(table.filter((row) => row.remark.includes("六算法工程案例信号")).length, 68);
-  assert.equal(table.filter((row) => !row.remark.includes("六算法工程案例信号")).length, 720);
+  assert.equal(table.filter((row) => !row.remark.includes("六算法工程案例信号")).length, 756);
   assert.deepEqual([...new Set(table.map((row) => row.unitId))], [1]);
   assert.ok(table.every((row) => row.protocol === "ModbusTCP" && row.host === "127.0.0.1" && row.port === 15022));
   assert.ok(table.some((row) => row.parameterCode === "outletHf" && row.unit === "mg/Nm3"));
   assert.ok(table.some((row) => row.parameterCode === "outletSo2" && row.unit === "mg/Nm3"));
   assert.ok(table.some((row) => row.parameterCode === "differentialPressure" && row.unit === "Pa"));
   assert.ok(table.some((row) => row.parameterCode === "feedRateSetpoint" && row.readWrite === "rw"));
+  assert.ok(table.some((row) => row.parameterCode === "qualifiedAluminumOutputTotal" && row.semanticSource === "mes" && row.unit === "t"));
+  assert.ok(table.some((row) => row.parameterCode === "freshAluminaSiloEffectiveHeight" && row.semanticSource === "config" && row.unit === "m"));
+  assert.ok(table.some((row) => row.parameterCode === "freshAluminaLevelMeters"
+    && row.semanticSource === "edge_derived"
+    && row.formulaVersion === "baotou-silo-level-v1"));
+  assert.ok(table.some((row) => row.parameterCode === "desulTowerAirTotal" && row.semanticSource === "meter" && row.unit === "Nm3"));
 
   const occupied = new Set();
   for (const row of table) {
@@ -114,7 +120,7 @@ test("PURIFICATION-VPLC-R1-AT-006 serves the exported purification value through
   const state = await json(application.rest.url, "/api/state");
   const pointTable = (await json(application.rest.url, "/api/point-table")).rows;
   assert.equal(state.summary.lineCount, 3);
-  assert.equal(pointTable.length, 788);
+  assert.equal(pointTable.length, 824);
   const outletHf = pointTable.find((row) =>
     row.deviceId === "purification-line-01-process" && row.parameterCode === "outletHf");
   assert.ok(outletHf);
@@ -214,6 +220,15 @@ test("PURIFICATION-VPLC-R3-AT-001 exposes the functional raw-data contract on ev
     "airCompressorEnergy",
     "utilityAirTotal",
     "circulationWaterTotal",
+    "qualifiedAluminumOutputRate",
+    "qualifiedAluminumOutputTotal",
+    "freshAluminaSiloEffectiveHeight",
+    "loadedAluminaSiloEffectiveHeight",
+    "freshAluminaLevelMeters",
+    "loadedAluminaLevelMeters",
+    "hfFilterAirTotal",
+    "desulFilterAirTotal",
+    "desulTowerAirTotal",
   ];
   for (const lineNumber of ["01", "02", "03"]) {
     const rows = table.filter((row) => row.deviceId.startsWith(`purification-line-${lineNumber}-`));
@@ -236,6 +251,10 @@ test("PURIFICATION-VPLC-R3-AT-002 labels PLC, CEMS, meter, LIMS, config and deri
   assert.equal(byCode("fan_efficiency").semanticSource, "edge_derived");
   assert.equal(byCode("fan_efficiency").formulaVersion, "baotou-functional-derived-v1");
   assert.deepEqual(byCode("fan_efficiency").sourceRoles, ["system_total_flow", "fan_total_pressure", "motor_power"]);
+  assert.equal(byCode("qualifiedAluminumOutputTotal").semanticSource, "mes");
+  assert.equal(byCode("freshAluminaSiloEffectiveHeight").semanticSource, "config");
+  assert.equal(byCode("freshAluminaLevelMeters").semanticSource, "edge_derived");
+  assert.equal(byCode("freshAluminaLevelMeters").formulaVersion, "baotou-silo-level-v1");
 });
 
 test("PURIFICATION-VPLC-R3-AT-003 advances cumulative meters and preserves writable actuator feedback", async () => {
@@ -249,6 +268,9 @@ test("PURIFICATION-VPLC-R3-AT-003 advances cumulative meters and preserves writa
     "utilityAirTotal",
     "airCompressorEnergy",
     "circulationWaterTotal",
+    "qualifiedAluminumOutputTotal",
+    "hfFilterAirTotal",
+    "desulFilterAirTotal",
   ];
   const before = new Map(cumulativeCodes.map((code) => {
     const tag = simulator.getTags({ parameterCode: code })[0];
@@ -256,6 +278,16 @@ test("PURIFICATION-VPLC-R3-AT-003 advances cumulative meters and preserves writa
   }));
   simulator.tick(600);
   for (const [id, value] of before) assert.ok(Number(simulator.getTag(id).value) > value, `${id} must increase`);
+  const towerAir = simulator.getTags({
+    deviceId: "purification-line-01-processMetering",
+    parameterCode: "desulTowerAirTotal",
+  })[0];
+  assert.ok(Number(towerAir.value) > 0, "semi-dry line tower air total must increase");
+  const dryTowerAir = simulator.getTags({
+    deviceId: "purification-line-02-processMetering",
+    parameterCode: "desulTowerAirTotal",
+  })[0];
+  assert.equal(Number(dryTowerAir.value), 0, "dry line must not invent tower air consumption");
 
   const damperSetpoint = simulator.getTags({
     deviceId: "purification-line-01-fan",

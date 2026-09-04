@@ -88,25 +88,22 @@ export class AirStationSimulator {
     };
 
     if (COMPRESSOR_TYPES.has(device.deviceTypeCode)) {
-      add(0, "runStatus", "运行状态", { value: 0 });
-      add(1, "controlMode", "设备控制模式", { readWrite: "rw", value: 1 });
-      add(2, "errorStatus", "故障状态");
-      add(3, "warningStatus", "预警状态");
-      add(4, "maintainStatus", "保养状态");
-      add(5, "unitDischargePressure", "排气压力", { unit: "bar", dataType: "f32" });
+      add(0, "runStatus", "运行状态", { value: 0, remark: "空压机控制器状态：0=故障，1=运行，2=停止，3=运行已加载，4=运行已卸载" });
+      add(1, "controlMode", "设备控制模式", { readWrite: "rw", value: 1, remark: "空压机控制器模式通道：0=本地，1=远程" });
+      add(2, "errorStatus", "故障状态", { remark: "空压机控制器故障汇总：0=正常，1=故障" });
+      add(3, "warningStatus", "预警状态", { remark: "空压机控制器预警汇总：0=无预警，1=有预警" });
+      add(5, "unitDischargePressure", "排气压力", { unit: "bar", dataType: "f32", remark: "空压机本体排气压力传感器" });
       if (supportsCompressorTargetPressure(device)) {
-        add(7, "targetPressure", "目标压力", { unit: "bar", dataType: "f32", readWrite: "rw", value: device.targetPressureBar });
+        add(7, "targetPressure", "目标压力", { unit: "bar", dataType: "f32", readWrite: "rw", value: device.targetPressureBar, remark: "空压机控制器压力设定通道" });
       }
-      add(9, "loadPressure", "加载压力", { unit: "bar", dataType: "f32", readWrite: "rw", value: device.loadPressureBar });
-      add(11, "unloadPressure", "卸载压力", { unit: "bar", dataType: "f32", readWrite: "rw", value: device.unloadPressureBar });
-      add(13, "motorCurrent", "电机电流", { unit: "A", dataType: "f32" });
-      add(15, "motorPower", "电机功率", { unit: "kW", dataType: "f32" });
+      add(9, "loadPressure", "加载压力", { unit: "bar", dataType: "f32", readWrite: "rw", value: device.loadPressureBar, remark: "空压机控制器加载压力设定通道" });
+      add(11, "unloadPressure", "卸载压力", { unit: "bar", dataType: "f32", readWrite: "rw", value: device.unloadPressureBar, remark: "空压机控制器卸载压力设定通道" });
+      add(13, "motorCurrent", "电机电流", { unit: "A", dataType: "f32", remark: "空压机控制器电气采集值" });
+      add(15, "motorPower", "电机功率", { unit: "kW", dataType: "f32", remark: "空压机控制器电气采集值" });
       if (supportsCompressorFrequency(device)) {
-        add(17, "motorOutputFrequency", "输出频率", { unit: "Hz", dataType: "f32" });
+        add(17, "motorOutputFrequency", "输出频率", { unit: "Hz", dataType: "f32", remark: "变频器输出频率反馈" });
       }
-      add(19, "currentLoadRate", "当前负载率", { unit: "%", dataType: "f32" });
-      add(21, "accumulatedRunTime", "累计运行时间", { unit: "h", dataType: "f32" });
-      add(23, "outletAirFlow", "出口产气流量", { unit: "m3/min", dataType: "f32", isExtension: true });
+      add(21, "accumulatedRunTime", "累计运行时间", { unit: "h", dataType: "f32", remark: "空压机控制器累计运行时间" });
       if (device.deviceTypeCode === "CentrifugalAirCompressor") {
         add(25, "IGVOpening", "IGV 开度", { unit: "%", dataType: "f32" });
         add(27, "BOVOpening", "BOV 开度", { unit: "%", dataType: "f32" });
@@ -117,19 +114,16 @@ export class AirStationSimulator {
     }
 
     if (SWITCHABLE_TYPES.has(device.deviceTypeCode)) {
-      add(0, "runStatus", "运行状态", { value: switchableRunStatus(device) });
-      add(1, "controlMode", "设备控制模式", { readWrite: "rw", value: 1 });
-      add(2, "errorStatus", "故障状态");
-      add(3, "warningStatus", "预警状态");
-      add(4, "maintainStatus", "保养状态");
-      add(5, "motorPower", "电机功率", { unit: "kW", dataType: "f32" });
-      add(7, "accumulatedRunTime", "累计运行时间", { unit: "h", dataType: "f32" });
+      add(0, "runStatus", "运行状态", { value: switchableRunStatus(device), remark: "设备控制器状态：0=故障，1=运行，2=停止" });
+      add(1, "controlMode", "设备控制模式", { readWrite: "rw", value: 1, remark: "设备控制器模式通道：0=本地，1=远程" });
+      add(2, "errorStatus", "故障状态", { remark: "设备控制器故障汇总：0=正常，1=故障" });
+      add(3, "warningStatus", "预警状态", { remark: "设备控制器预警汇总：0=无预警，1=有预警" });
+      add(7, "accumulatedRunTime", "累计运行时间", { unit: "h", dataType: "f32", remark: "设备控制器累计运行时间" });
       if (device.deviceTypeCode === "CoolingPump") {
-        add(9, "coolingWaterFlow", "循环水流量", { unit: "m3/h", dataType: "f32", isExtension: true });
-        add(11, "motorOutputFrequency", "输出频率", { unit: "Hz", dataType: "f32", readWrite: "rw", value: device.motorOutputFrequencyHz, isExtension: true });
+        add(11, "motorOutputFrequency", "输出频率", { unit: "Hz", dataType: "f32", readWrite: "rw", value: device.motorOutputFrequencyHz, isExtension: true, remark: "水泵变频器频率设定/反馈通道" });
       }
       if (device.deviceTypeCode === "CoolingTower") {
-        add(9, "motorOutputFrequency", "输出频率", { unit: "Hz", dataType: "f32", readWrite: "rw", value: device.motorOutputFrequencyHz, isExtension: true });
+        add(9, "motorOutputFrequency", "输出频率", { unit: "Hz", dataType: "f32", readWrite: "rw", value: device.motorOutputFrequencyHz, isExtension: true, remark: "冷却塔变频器频率设定/反馈通道" });
       }
       add(31, "startStopCommand", "启停命令", { readWrite: "w", remark: "1 启动，2 停机", isExtension: true });
       return;
@@ -170,10 +164,8 @@ export class AirStationSimulator {
       add(2, "current", "电流", { unit: "A", dataType: "f32" });
       add(4, "voltage", "电压", { unit: "V", dataType: "f32" });
       add(6, "electricity", "电量", { unit: "kWh", dataType: "f32" });
-    } else if (variant === "data-quality") {
-      add(0, "dataQuality", "数据质量", { value: 1, isExtension: true });
-    } else if (variant === "capability-availability") {
-      add(0, "capabilityAvailability", "能力可用性", { value: 1, isExtension: true });
+    } else if (variant === "data-quality" || variant === "capability-availability") {
+      // 上层系统判断，不映射为 PLC Modbus 原始点。
     } else {
       add(0, "runStatus", "运行状态");
     }
@@ -489,7 +481,6 @@ export class AirStationSimulator {
       this.registry.setCodeValue(device.id, "controlMode", device.controlMode);
       this.registry.setCodeValue(device.id, "errorStatus", device.fault ? 1 : 0);
       this.registry.setCodeValue(device.id, "warningStatus", this.process.pressureBar > device.unloadPressureBar - 0.15 ? 1 : 0);
-      this.registry.setCodeValue(device.id, "maintainStatus", 0);
       this.registry.setCodeValue(device.id, "unitDischargePressure", device.unitDischargePressureBar);
       this.registry.setCodeValue(device.id, "targetPressure", device.targetPressureBar);
       this.registry.setCodeValue(device.id, "loadPressure", device.loadPressureBar);
@@ -497,9 +488,7 @@ export class AirStationSimulator {
       this.registry.setCodeValue(device.id, "motorCurrent", device.motorCurrentA);
       this.registry.setCodeValue(device.id, "motorPower", device.motorPowerKw);
       this.registry.setCodeValue(device.id, "motorOutputFrequency", device.motorOutputFrequencyHz);
-      this.registry.setCodeValue(device.id, "currentLoadRate", device.loadRate);
       this.registry.setCodeValue(device.id, "accumulatedRunTime", device.accumulatedRunTimeH);
-      this.registry.setCodeValue(device.id, "outletAirFlow", device.outletAirFlowM3Min);
       this.registry.setCodeValue(device.id, "IGVOpening", device.igvOpening);
       this.registry.setCodeValue(device.id, "BOVOpening", device.bovOpening);
       this.registry.setCodeValue(device.id, "startStopCommand", device.state === "stopped" || device.state === "fault" ? 2 : 1);
@@ -512,10 +501,7 @@ export class AirStationSimulator {
       this.registry.setCodeValue(device.id, "controlMode", device.controlMode);
       this.registry.setCodeValue(device.id, "errorStatus", device.fault ? 1 : 0);
       this.registry.setCodeValue(device.id, "warningStatus", 0);
-      this.registry.setCodeValue(device.id, "maintainStatus", 0);
-      this.registry.setCodeValue(device.id, "motorPower", device.motorPowerKw);
       this.registry.setCodeValue(device.id, "accumulatedRunTime", device.accumulatedRunTimeH);
-      this.registry.setCodeValue(device.id, "coolingWaterFlow", device.coolingWaterFlowM3H);
       this.registry.setCodeValue(device.id, "motorOutputFrequency", device.motorOutputFrequencyHz);
       this.registry.setCodeValue(device.id, "startStopCommand", device.state === "running" ? 1 : 2);
     }
@@ -643,7 +629,7 @@ function supportsCompressorTargetPressure(device) {
 }
 
 function supportsCompressorFrequency(device) {
-  return device.deviceTypeCode === "CentrifugalAirCompressor" || device.modelVariant === "screw-vfd";
+  return device.modelVariant === "screw-vfd";
 }
 
 function approach(current, target, ratePerSecond, elapsed) {

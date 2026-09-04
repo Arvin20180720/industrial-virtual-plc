@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { maintenancePage as maintenancePageHtml } from "./maintenancePage.mjs";
 import { pointTableToCsv, pointTableToPcImportCsv, pointTableToPcImportRows } from "./tagRegistry.mjs";
+import { isPurificationCustomerPath } from "./purificationHttpAdapter.mjs";
 
 export function createHttpServer(simulator, controls = {}) {
   return createServer(createHttpRequestHandler(simulator, controls));
@@ -19,7 +20,36 @@ export function createHttpRequestHandler(simulator, controls = {}) {
       }
 
       if (request.method === "GET" && url.pathname === "/health") {
-        return sendJson(response, 200, { ok: true, service: "virtual-plc-simulator", summary: simulator.getState().summary });
+        return sendJson(response, 200, {
+          ok: true,
+          service: "virtual-plc-simulator",
+          summary: simulator.getState().summary,
+          purificationHttp: controls.purificationHttp?.summary?.() || { enabled: false },
+        });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/http-simulator") {
+        return sendJson(response, 200, controls.purificationHttp?.summary?.() || { enabled: false });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/http-simulator/points") {
+        if (!controls.purificationHttp) return sendJson(response, 404, { error: "Purification HTTP simulator is disabled" });
+        return sendJson(response, 200, { points: controls.purificationHttp.listPoints() });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/http-simulator/scenario") {
+        if (!controls.purificationHttp) return sendJson(response, 404, { error: "Purification HTTP simulator is disabled" });
+        const body = await readJson(request);
+        return sendJson(response, 200, { scenario: controls.purificationHttp.setScenario(body) });
+      }
+
+      if (request.method === "POST" && isPurificationCustomerPath(url.pathname)) {
+        if (!controls.purificationHttp) return sendJson(response, 404, { code: "404", message: "Purification HTTP simulator is disabled" });
+        if (!controls.purificationHttp.authorize(request.headers)) {
+          return sendJson(response, 401, { code: "401", message: "unauthorized" });
+        }
+        const body = await readJson(request);
+        return sendJson(response, 200, controls.purificationHttp.query(body));
       }
 
       if (request.method === "GET" && url.pathname === "/api/runtime") {

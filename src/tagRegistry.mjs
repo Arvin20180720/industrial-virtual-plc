@@ -11,6 +11,7 @@ export class TagRegistry {
 
   addTag(definition) {
     const length = Number(definition.length || dataTypeLength(definition.dataType));
+    const writable = String(definition.readWrite || "r").includes("w");
     const tag = {
       id: definition.id || `${definition.deviceId}.${definition.parameterCode}`,
       deviceId: definition.deviceId,
@@ -38,7 +39,7 @@ export class TagRegistry {
         interfaceCode: this.protocol.interfaceCode || `VPLC-MODBUS-TCP-${this.protocol.port || 15020}`,
         unitId: Number(definition.unitId || 1),
         functionCode: definition.functionCode || "03",
-        functionCodeWrite: definition.functionCodeWrite || (String(definition.readWrite || "r").includes("w") ? "06" : ""),
+        functionCodeWrite: definition.functionCodeWrite || (writable ? (length > 1 ? "16" : "06") : ""),
         address: Number(definition.address),
         length,
         byteOrder: "BE",
@@ -146,6 +147,7 @@ export class TagRegistry {
       deviceId: tag.deviceId,
       deviceName: tag.deviceName,
       deviceTypeCode: tag.deviceTypeCode,
+      modelVariant: tag.modelVariant,
       parameterName: tag.parameterName,
       parameterCode: tag.parameterCode,
       unit: tag.unit,
@@ -195,6 +197,7 @@ export function pointTableToCsv(rows) {
     "deviceId",
     "deviceName",
     "deviceTypeCode",
+    "modelVariant",
     "parameterName",
     "parameterCode",
     "unit",
@@ -242,7 +245,7 @@ export function pointTableToPcImportRows(rows) {
     读写: readWriteLabel(row.readWrite),
     数据类型: pcDataType(row.dataType),
     从站: row.unitId,
-    功能码: String(row.readWrite || "").toLowerCase() === "w" ? row.functionCodeWrite || row.functionCode : row.functionCode,
+    功能码: String(row.readWrite || "").toLowerCase().includes("w") ? row.functionCodeWrite || row.functionCode : row.functionCode,
     地址: row.address,
     长度: row.length,
     单位: row.unit,

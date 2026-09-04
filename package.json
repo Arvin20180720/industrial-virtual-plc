@@ -29,6 +29,9 @@
     "generate:demo-stations": "node scripts/generate-demo-station-fixtures.mjs",
     "start": "node hub.mjs",
     "start:single": "node server.mjs",
+    "start:serial-lab": "node scripts/run-serial-protocol-lab.mjs",
+    "build:native-lab": "bash scripts/build-native-protocol-lab.sh",
+    "check:native-lab": "bash scripts/check-native-protocol-lab.sh",
     "install:macos": "node scripts/install-macos.mjs",
     "uninstall:macos": "node scripts/uninstall-macos.mjs",
     "test": "node --test test/*.test.mjs"
