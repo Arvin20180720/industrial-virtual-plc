@@ -27,6 +27,16 @@ const stationPlcDevices = (devices, registerSpan = 100) => devices.map((item, in
 }));
 
 const compressedAirSource = JSON.parse(await readFile(new URL("air-station-demo.sim.json", FIXTURE_ROOT), "utf8"));
+// 15023 shares the device layout with 15020, but has its own compressor ratings (kW, m³/min).
+const pcRatings = new Map([
+  ["ac-centrifugal-01", [320, 165]],
+  ["ac-centrifugal-02", [320, 165]],
+  ["ac-centrifugal-03", [640, 340]],
+  ["ac-centrifugal-04", [160, 80]],
+  ["ac-centrifugal-05", [325, 166]],
+  ["ac-screw-fixed-06", [110, 60]],
+  ["ac-screw-vfd-07", [132, 68]],
+]);
 const compressedAir = {
   ...compressedAirSource,
   station: {
@@ -36,7 +46,12 @@ const compressedAir = {
   },
   protocols: protocol("通用过程平台空压示范站-虚拟PLC-ModbusTCP", 15023),
   devices: stationPlcDevices([
-    ...compressedAirSource.devices,
+    ...compressedAirSource.devices.map((item) => {
+      if (!item.deviceTypeCode.endsWith("AirCompressor")) return item;
+      if (!pcRatings.has(item.id)) throw new Error("Missing PC compressor ratings: " + item.id);
+      const [ratedPowerKw, ratedFlowM3Min] = pcRatings.get(item.id);
+      return { ...item, ratedPowerKw, ratedFlowM3Min };
+    }),
     device(49, "process-quality", "过程数据质量", "QualityIndicator", "data-quality"),
     device(50, "capability-availability", "设备能力可用性", "AvailabilityIndicator", "capability-availability"),
   ]),

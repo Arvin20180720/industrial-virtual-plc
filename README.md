@@ -58,6 +58,14 @@ npm run start:single
 项目端点由 `projects.json` 管理，不允许通过维护页面临时改端口。
 其他机器连接 Modbus TCP 时，使用维护台或 `/api/projects` 当前公布的局域网 IP 和上表端口；服务会在启动时自动识别当前可达地址。`0.0.0.0` 只是本机服务的监听地址，不是客户端填写的目标 IP。
 
+### 空压站储气与母管压力
+
+用 `runtime.effectiveAirVolumeM3` 设置储气罐和管网的等效容积（m³，正数）。双站示范工程均为 35.46375 m³。旧配置缺少该字段时，按原系数 × 1.01325 ÷ 60 换算。原压力变化限速不再生效。
+
+按等温近似，压力变化量（bar）等于净存入的自由空气量（m³）乘 1.01325 bar 再除以有效容积。模拟压力范围仍为 4.2 至 10.8 bar。每步先扣实际泄漏，再按可用气量供气。累计用气量只计实际交付量。
+
+状态接口的 `process` 中，`supplyFlowM3Min` 为产气，`airHeaderFlowM3Min` 为实际交付，`actualLeakFlowM3Min` 为实际泄漏，`unmetDemandFlowM3Min` 为未满足需求，`overflowFlowM3Min` 为超过上限容纳能力的余气。单位均为 m³/min。余气只用于模拟核算，不代表离心机放空阀动作。未增加 Modbus 点位。
+
 ### 空压站 PLC 点位边界
 
 - `edge-air-primary` 对外 300 点，`edge-air-secondary` 对外 382 点，`platform-compressed-air` 对外 300 点。

@@ -2,6 +2,10 @@ import { TagRegistry } from "./tagRegistry.mjs";
 import { clamp, hashNumber, round, stableWave } from "./utils.mjs";
 
 const COMPRESSOR_TYPES = new Set(["ScrewAirCompressor", "PistonAirCompressor", "CentrifugalAirCompressor"]);
+const REFERENCE_PRESSURE_BAR = 1.01325;
+const MIN_HEADER_BAR = 4.2;
+const MAX_HEADER_BAR = 10.8;
+const SCREW_MAX_HZ = 50;
 const SWITCHABLE_TYPES = new Set(["ScrewAirCompressor", "PistonAirCompressor", "CentrifugalAirCompressor", "ColdDryer", "BlotterDryer", "CoolingPump", "CoolingTower"]);
 
 export function createAirStationSimulator(config) {
@@ -11,6 +15,12 @@ export function createAirStationSimulator(config) {
 export class AirStationSimulator {
   constructor(config) {
     this.config = config;
+    // Legacy factors expressed seconds of 1 m³/min free air per bar.
+    this.effectiveAirVolumeM3 = config.runtime?.effectiveAirVolumeM3
+      ?? (config.runtime?.airVesselFactor ?? 920) * REFERENCE_PRESSURE_BAR / 60;
+    if (!Number.isFinite(this.effectiveAirVolumeM3) || this.effectiveAirVolumeM3 <= 0) {
+      throw new RangeError("effectiveAirVolumeM3 must be a positive finite number");
+    }
     this.station = config.station || { id: "virtual-air-station", name: "Virtual Air Station" };
     this.protocol = {
       ...(config.protocols?.modbusTcp || {}),
@@ -26,7 +36,7 @@ export class AirStationSimulator {
     this.processQuality = "GOOD";
     this.capabilityAvailability = "AVAILABLE";
     this.process = {
-      pressureBar: Number(config.runtime?.initialPressureBar || 7.15),
+      pressureBar: clamp(Number(config.runtime?.initialPressureBar ?? 7.15), MIN_HEADER_BAR, MAX_HEADER_BAR),
       targetPressureBar: Number(config.runtime?.targetPressureBar || 7.3),
       demandFlowM3Min: Number(config.demandProfile?.baseFlowM3Min || 180),
       airHeaderFlowM3Min: 0,
@@ -215,6 +225,12 @@ export class AirStationSimulator {
       device.lastCommand = "unload";
     }
 
+    // Commands can arrive between ticks. Drop the old contribution immediately.
+    if (COMPRESSOR_TYPES.has(device.deviceTypeCode) && device.state !== "running-loaded") {
+      device.loaded = false;
+      this.process.supplyFlowM3Min = round(Math.max(0, this.process.supplyFlowM3Min - device.outletAirFlowM3Min), 2);
+      device.outletAirFlowM3Min = 0;
+    }
     this.registry.recordEvent("device-command", { deviceId, command, state: device.state });
     this.syncDeviceTags(device);
     return device;
@@ -335,28 +351,36 @@ export class AirStationSimulator {
       device.loadRate = approach(device.loadRate, loaded ? 92 : running ? 24 : 0, 40, elapsed);
     }
 
-    const flowBase = running ? Number(device.ratedFlowM3Min || 0) * (device.loadRate / 100) : 0;
-    device.outletAirFlowM3Min = round(flowBase * (0.98 + stableWave(this.seconds, 73, hashNumber(device.id) % 7) * 0.025), 2);
+    const vfd = supportsCompressorFrequency(device);
+    device.motorOutputFrequencyHz = running && vfd ? round(clamp(22 + device.loadRate * 0.32, 20, SCREW_MAX_HZ), 2) : 0;
+    // Unloaded machines still draw power but deliver no air to the header.
+    const ratedFlow = Number(device.ratedFlowM3Min || 0);
+    let delivered = 0;
+    if (loaded) {
+      if (vfd) delivered = ratedFlow * device.motorOutputFrequencyHz / SCREW_MAX_HZ;
+      else if (device.modelVariant === "screw-fixed") delivered = ratedFlow;
+      else delivered = ratedFlow * (device.loadRate / 100) * (0.98 + stableWave(this.seconds, 73, hashNumber(device.id) % 7) * 0.025);
+    }
+    device.outletAirFlowM3Min = round(delivered, 2);
     device.motorPowerKw = running ? round(Number(device.ratedPowerKw || 0) * (0.16 + device.loadRate * 0.0088), 2) : 0;
     device.motorCurrentA = running ? round(device.motorPowerKw * 1.92, 2) : 0;
-    device.motorOutputFrequencyHz = running && supportsCompressorFrequency(device) ? round(clamp(22 + device.loadRate * 0.32, 20, 50), 2) : 0;
     device.unitDischargePressureBar = round(this.process.pressureBar + (running ? 0.05 + device.loadRate / 900 : 0), 3);
     device.accumulatedRunTimeH += running ? elapsed / 3600 : 0;
   }
 
   updateAirHeader(elapsed) {
-    const vessel = Number(this.config.runtime?.airVesselFactor || 920);
-    const leak = Number(this.config.runtime?.leakFlowM3Min || 8) + (this.scenarioId === "leakage" ? 45 : 0);
-    const minPressure = 4.2;
-    const storageAssistFlow = Math.max(0, (this.process.pressureBar - minPressure) * vessel / Math.max(1, elapsed));
-    const deliverableFlow = Math.max(0, this.process.supplyFlowM3Min - leak) + storageAssistFlow;
-    this.process.airHeaderFlowM3Min = round(Math.min(this.process.demandFlowM3Min, deliverableFlow), 2);
-    const delta = ((this.process.supplyFlowM3Min - this.process.airHeaderFlowM3Min - leak) / vessel) * elapsed;
-    const pressureRateLimit = Number(this.config.runtime?.pressureMaxDeltaBarPerSecond || 0);
-    const limitedDelta = pressureRateLimit > 0
-      ? clamp(delta, -pressureRateLimit * elapsed, pressureRateLimit * elapsed)
-      : delta;
-    this.process.pressureBar = round(clamp(this.process.pressureBar + limitedDelta, 4.2, 10.8), 4);
+    const p = this.process;
+    // Isothermal free-air balance. Convert available storage to a rate for this step.
+    const flowPerBar = 60 * this.effectiveAirVolumeM3 / (REFERENCE_PRESSURE_BAR * elapsed);
+    const available = p.supplyFlowM3Min + (p.pressureBar - MIN_HEADER_BAR) * flowPerBar;
+    const leak = Math.max(0, Number(this.config.runtime?.leakFlowM3Min ?? 8)) + (this.scenarioId === "leakage" ? 45 : 0);
+    p.actualLeakFlowM3Min = Math.min(leak, available);
+    p.airHeaderFlowM3Min = Math.min(p.demandFlowM3Min, available - p.actualLeakFlowM3Min);
+    p.unmetDemandFlowM3Min = p.demandFlowM3Min - p.airHeaderFlowM3Min;
+
+    const netFlow = p.supplyFlowM3Min - p.actualLeakFlowM3Min - p.airHeaderFlowM3Min;
+    p.overflowFlowM3Min = Math.max(0, netFlow - (MAX_HEADER_BAR - p.pressureBar) * flowPerBar);
+    p.pressureBar = clamp(p.pressureBar + netFlow / flowPerBar, MIN_HEADER_BAR, MAX_HEADER_BAR);
 
     const dryersRunning = [...this.devices.values()].filter((device) => ["ColdDryer", "BlotterDryer"].includes(device.deviceTypeCode) && device.state === "running").length;
     const targetDewPoint = dryersRunning >= 2 ? -38 : dryersRunning === 1 ? -24 : 8;
@@ -411,10 +435,7 @@ export class AirStationSimulator {
     this.process.totalPowerKw = round(this.process.totalPowerKw + auxPower, 2);
     this.process.totalCurrentA = round(this.process.totalPowerKw * 1.92, 2);
     this.process.electricityKwh = round(this.process.electricityKwh + this.process.totalPowerKw * elapsed / 3600, 4);
-    this.process.airTotalAirActualCumulantM3 = round(
-      this.process.airTotalAirActualCumulantM3 + this.process.airHeaderFlowM3Min * elapsed / 60,
-      4,
-    );
+    this.process.airTotalAirActualCumulantM3 += this.process.airHeaderFlowM3Min * elapsed / 60;
   }
 
   updateInstruments() {
@@ -572,7 +593,14 @@ export class AirStationSimulator {
       station: this.station,
       scenarioId: this.scenarioId,
       seconds: this.seconds,
-      process: { ...this.process, quality: this.processQuality, capabilityAvailability: this.capabilityAvailability },
+      process: {
+        ...this.process,
+        pressureBar: round(this.process.pressureBar, 4),
+        airHeaderFlowM3Min: round(this.process.airHeaderFlowM3Min, 2),
+        airTotalAirActualCumulantM3: round(this.process.airTotalAirActualCumulantM3, 4),
+        quality: this.processQuality,
+        capabilityAvailability: this.capabilityAvailability,
+      },
       summary: {
         deviceCount: this.devices.size,
         tagCount: this.registry.listTags().length,

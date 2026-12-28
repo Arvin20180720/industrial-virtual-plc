@@ -9,8 +9,7 @@
     "tickSeconds": 1,
     "initialPressureBar": 5.35,
     "targetPressureBar": 5.5,
-    "airVesselFactor": 2850,
-    "pressureMaxDeltaBarPerSecond": 0.003,
+    "effectiveAirVolumeM3": 48.129375,
     "leakFlowM3Min": 16,
     "ambientTemperatureC": 31
   },
