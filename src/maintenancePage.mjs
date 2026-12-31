@@ -255,7 +255,8 @@ export function maintenancePage() {
         <div>
           <h2>点表导出</h2>
           <div class="toolbar">
-            <a class="button primary" href="api/point-table.pc.csv">PC 导入版 CSV</a>
+            <select id="pcSlave" aria-label="PC 导出从站"></select>
+            <a class="button primary" id="pcCsv" href="api/point-table.pc.csv">PC 导入版 CSV</a>
             <a class="button" href="api/point-table.csv">完整调试 CSV</a>
             <a class="button" href="api/device-nameplates.csv">设备铭牌 CSV</a>
             <a class="button" href="api/point-table" target="_blank">完整 JSON</a>
@@ -394,6 +395,16 @@ export function maintenancePage() {
     }
 
     function renderPointRows() {
+      const picker = document.getElementById("pcSlave");
+      const units = [...new Set(tags.map(tag => tag.modbus?.unitId).filter(Number.isInteger))].sort((a,b) => a-b);
+      if (picker.dataset.units !== units.join(",")) {
+        picker.dataset.units = units.join(",");
+        picker.replaceChildren(...units.map(u => new Option("从站 " + u, String(u))), new Option("全部从站", ""));
+        picker.onchange = () => {
+          document.getElementById("pcCsv").href = "api/point-table.pc.csv" + (picker.value ? "?slave=" + picker.value : "");
+        };
+        picker.onchange();
+      }
       const rows = filteredTags();
       const selected = groupedDevices().find((group) => group.id === selectedDevice);
       document.getElementById("pointTitle").textContent = selected ? selected.name : "实时点值";

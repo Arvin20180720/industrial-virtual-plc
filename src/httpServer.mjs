@@ -75,7 +75,7 @@ export function createHttpRequestHandler(simulator, controls = {}) {
       }
 
       if (request.method === "GET" && url.pathname === "/api/point-table.pc") {
-        return sendJson(response, 200, { rows: pointTableToPcImportRows(pointTableForRequest(simulator, controls, request)) });
+        return sendJson(response, 200, { rows: pointTableToPcImportRows(pcRows(simulator, url)) });
       }
 
       if (request.method === "GET" && url.pathname === "/api/device-nameplates") {
@@ -96,7 +96,7 @@ export function createHttpRequestHandler(simulator, controls = {}) {
           "content-type": "text/csv; charset=utf-8",
           "content-disposition": "attachment; filename=virtual-plc-pc-import-point-table.csv",
         });
-        response.end(pointTableToPcImportCsv(pointTableForRequest(simulator, controls, request)));
+        response.end(pointTableToPcImportCsv(pcRows(simulator, url)));
         return;
       }
 
@@ -238,6 +238,12 @@ function runtimePayload(simulator, controls, request) {
     },
     summary: simulator.getState().summary,
   };
+}
+
+function pcRows(simulator, url) {
+  const rows = simulator.getPcPointTable?.() ?? simulator.getPointTable();
+  const slave = url.searchParams.get("slave");
+  return slave === null ? rows : rows.filter(row => String(row.unitId) === slave);
 }
 
 function pointTableForRequest(simulator, controls, request) {

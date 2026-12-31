@@ -1,0 +1,5 @@
+{
+  "schemaVersion":"1.0.0",
+  "service":{"host":"127.0.0.1","port":18881,"tickIntervalMs":1000},
+  "projects":[{"id":"integrated-air","name":"综合空压站","owner":"industrial-virtual-plc","configPath":"station.json","autoTickSeconds":1,"modbus":{"bindHost":"192.100.17.241","port":15028}}]
+}

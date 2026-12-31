@@ -21,7 +21,7 @@ export function createModbusTcpServer({ simulator, host, port }) {
         if (pending.length < frameLength) return;
         const frame = pending.subarray(0, frameLength);
         pending = pending.subarray(frameLength);
-        const response = handleModbusRequest(
+        const response = simulator.handleFrame ? simulator.handleFrame(frame) : handleModbusRequest(
           frame,
           (unitId, address, quantity) => simulator.readRegisters(unitId, address, quantity),
           (unitId, address, values) => simulator.writeRegisters(unitId, address, values),
