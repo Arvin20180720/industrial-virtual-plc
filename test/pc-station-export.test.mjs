@@ -16,7 +16,10 @@ test("PC station exports keep slave boundaries, point identity and read/write fu
     assert.equal(new Set(rows.map(row => row.设备名称)).size, 13);
     assert.equal(new Set(rows.map(row => row.从站 + "/" + row.点位标识)).size, 475);
     for (let unit = 1; unit <= 11; unit++) {
-      const csv = await (await fetch(url + ".csv?slave=" + unit)).text();
+      const response = await fetch(url + ".csv?slave=" + unit);
+      const file = decodeURIComponent(response.headers.get("content-disposition").split("UTF-8''")[1]);
+      assert.ok(file.startsWith("U" + String(unit).padStart(2,"0") + "-"));
+      const csv = await response.text();
       const [header, ...points] = csv.split("\n");
       assert.match(header, /从站,读功能码,写功能码/);
       assert.equal(points.length, original.filter(row => row.unitId === unit).length);
@@ -25,6 +28,13 @@ test("PC station exports keep slave boundaries, point identity and read/write fu
     assert.equal(rows.filter(row => row.数据类型 === "bool" && row.读功能码 === "01" && row.写功能码 === "05").length, 8);
     assert.equal(rows.filter(row => row.读功能码 === "03" && row.写功能码 === "16").length, 2);
     assert.equal(rows.filter(row => row.读功能码 === "03" && row.写功能码 === "06").length, 3);
+    assert.equal(rows.filter(r => r.状态映射 === "0=正常;1=轻故障;2=重故障").length,10);
+    assert.equal(rows.filter(r => r.额定功率 && r.公称容积流量).length,5);
+    assert.deepEqual(rows.filter(r => r.点位标识 === "startStopCommand").map(r => [r.设备类型,r.启动值,r.停机值]),
+      [[1,2],[3,1],[1,2]].map(pair => ["变频螺杆空压机",...pair]));
+    assert.equal(rows.filter(r => r.自复位毫秒 === 600 && r.读取未命中 === 1 && r.允许下限 === 0 && r.允许上限 === 1).length,8);
+    assert.equal(rows.filter(r => r.允许下限 === 0 && r.允许上限 === 10).length,2);
+    assert.equal(rows.filter(r => r.从站 >= 6 && [r.启动值,r.停机值,r.加载值,r.卸载值].some(v => v != null)).length,0);
     assert.deepEqual(station.getPointTable(), original);
   } finally {
     server.close();

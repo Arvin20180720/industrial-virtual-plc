@@ -232,6 +232,9 @@ export function pointTableToPcImportCsv(rows) {
     "备注",
   ];
   const pcRows = pointTableToPcImportRows(rows);
+  for (const row of rows) for (const key of Object.keys(row.pcFields || {})) {
+    if (!headers.includes(key)) headers.push(key);
+  }
 
   return [
     headers.join(","),
@@ -255,6 +258,7 @@ export function pointTableToPcImportRows(rows) {
     设备名称: row.deviceName,
     设备类型: row.deviceTypeCode,
     备注: row.remark,
+    ...row.pcFields,
   }));
 }
 

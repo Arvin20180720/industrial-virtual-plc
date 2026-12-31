@@ -92,11 +92,16 @@ export function createHttpRequestHandler(simulator, controls = {}) {
       }
 
       if (request.method === "GET" && url.pathname === "/api/point-table.pc.csv") {
+        const rows = pcRows(simulator, url);
+        const slave = url.searchParams.get("slave");
+        const names = new Set(rows.map(row => row.deviceName));
+        const name = names.size === 1 ? rows[0].deviceName : "公用仪表";
+        const file = slave && rows.length ? `U${slave.padStart(2,"0")}-${name.replace(/[\\/:*?"<>|]/g, "_")}.csv` : "全部从站.csv";
         response.writeHead(200, {
           "content-type": "text/csv; charset=utf-8",
-          "content-disposition": "attachment; filename=virtual-plc-pc-import-point-table.csv",
+          "content-disposition": `attachment; filename=virtual-plc-pc-import-point-table.csv; filename*=UTF-8''${encodeURIComponent(file)}`,
         });
-        response.end(pointTableToPcImportCsv(pcRows(simulator, url)));
+        response.end(pointTableToPcImportCsv(rows));
         return;
       }
 

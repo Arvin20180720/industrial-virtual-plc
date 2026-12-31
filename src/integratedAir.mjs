@@ -27,6 +27,8 @@ export function createIntegratedAir(config) {
   }
   // PC aliases describe only the import view. Keep the live tags and wire format intact.
   const pcAliases = new Map();
+  const commandValues = new Map();
+  const pulseMs = 600;
   const standardCodes = new Set(["unitDischargePressure", "accumulatedRunTime", "motorCurrent",
     "motorOutputFrequency", "loadPressure", "unloadPressure", "targetPressure", "IGVOpening", "BOVOpening"]);
   function refresh() {
@@ -61,6 +63,7 @@ export function createIntegratedAir(config) {
     if (u<=3) {
       const cmd=model.params.find(p=>p["参数编码"]==="controlCommand");
       const codes=["开机","关机"].map(label=>Number(cmd.decode.find(x=>x["状态详情"]===label)["数据下发"]));
+      commandValues.set(u, codes);
       point(d,"startStopCommand","启停命令",Number(cmd["寄存器地址"]),()=>d.command||0,"","u16","w",v=>{
         if (!codes.includes(v)) throw Error("无效指令");
         action(d,codes.indexOf(v)); d.command=v;
@@ -75,8 +78,8 @@ export function createIntegratedAir(config) {
           action(d,i);
           d.outputs[i]=1;
           if (!timers.has(d)) timers.set(d,[]);
-          timers.get(d)[i]=setTimeout(()=>{d.outputs[i]=0;refresh();},600).unref();
-        },"写1触发，600 ms自复位");
+          timers.get(d)[i]=setTimeout(()=>{d.outputs[i]=0;refresh();},pulseMs).unref();
+        },`写1触发，${pulseMs} ms自复位`);
       });
       point(d,"targetPressure","AO 目标压力",20,()=>d.target,"bar","f32","rw",v=>{d.target=bounded(v,0,10);},"0～10 bar 对应4～20 mA");
       point(d,"targetCurrent","AO 给定电流",22,()=>4+1.6*d.target,"mA");
@@ -193,10 +196,20 @@ export function createIntegratedAir(config) {
       }[key];
       return {
         ...row,
+        pcFields: {
+          runStatus: { 状态映射: "2=停机;1=运行;3=加载;4=卸载", 额定功率: devices.find(d => d.unit === unitId)?.power, 公称容积流量: devices.find(d => d.unit === unitId)?.flow },
+          errorStatus: { 状态映射: "0=正常;1=轻故障;2=重故障" },
+          controlMode: { 状态映射: "0=本地;1=远程" },
+          startStopCommand: { 启动值: commandValues.get(unitId)?.[0], 停机值: commandValues.get(unitId)?.[1] },
+          targetPressure: { 允许下限: 0, 允许上限: 10 },
+        }[key] ?? (/^doPulse[0-3]$/.test(key) ? {
+          [["启动值","停机值","加载值","卸载值"][Number(key.at(-1))]]: 1,
+          自复位毫秒: pulseMs, 允许下限: 0, 允许上限: 1, 读取未命中: 1,
+        } : {}),
         unit: row.unit === "m³/min" ? "m3/min" : row.unit,
         pcCode: pc || instrument?.[2] || ({ delivery: "outletAirFlow", inputPower: "motorPower" })[key] || key,
         parameterName: raw ? "原表" + key.slice(1) + " " + row.parameterName + "（原值）" : instrument?.[3] || row.parameterName,
-        deviceTypeCode: instrument?.[1] || (row.deviceTypeCode === "吸干机" ? "吸附式干燥机" : row.deviceTypeCode),
+        deviceTypeCode: unitId <= 3 ? "变频螺杆空压机" : instrument?.[1] || (row.deviceTypeCode === "吸干机" ? "吸附式干燥机" : row.deviceTypeCode),
         deviceName: instrument?.[0] || row.deviceName,
       };
     }),
