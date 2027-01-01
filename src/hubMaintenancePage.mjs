@@ -30,25 +30,30 @@ export function hubMaintenancePage(defaultProjectId) {
       }
       Promise.all([
         nativeFetch("/api/projects").then((response) => response.json()),
-        nativeFetch("/api/network-addresses").then((response) => response.json()),
+        nativeFetch("/api/network-addresses").then((response) => response.json()).catch(() => ({})),
       ]).then(([payload, network]) => {
           const picker = document.getElementById("projectPicker");
           const currentProject = (payload.projects || []).find((project) => project.id === projectId);
-          const preferredAddress = network.preferredAddress || "";
+          function endpoint({ bindHost, host, port }) {
+            const wildcard = ["0.0.0.0", "::"].includes(bindHost);
+            const configured = network.addresses?.some(item => item.address === host);
+            const address = wildcard ? (configured ? host : network.preferredAddress) : (bindHost || host);
+            if (!address) return "未识别";
+            return (address.includes(":") ? "[" + address + "]" : address) + ":" + port;
+          }
           for (const project of payload.projects || []) {
             const option = document.createElement("option");
             option.value = project.id;
-            option.textContent = project.name + " · " + (preferredAddress || project.modbus.host) + ":" + project.modbus.port;
+            option.textContent = project.name + " · " + endpoint(project.modbus);
             option.selected = project.id === projectId;
             picker.appendChild(option);
           }
           const accessAddress = document.getElementById("modbusAccessAddress");
           const addressNote = document.getElementById("modbusAddressNote");
-          if (preferredAddress && currentProject) {
-            accessAddress.textContent = preferredAddress + ":" + currentProject.modbus.port;
+          accessAddress.textContent = currentProject ? endpoint(currentProject.modbus) : "未识别";
+          if (accessAddress.textContent !== "未识别") {
             addressNote.hidden = true;
           } else {
-            accessAddress.textContent = "未识别";
             addressNote.hidden = false;
             addressNote.className = "address-note warning";
             addressNote.textContent = "未识别到可用物理网卡地址，请检查本机网络连接。";
