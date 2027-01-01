@@ -1,7 +1,8 @@
 import { dataTypeLength, decodeRegisters, encodeRegisters, round } from "./utils.mjs";
 
 export class TagRegistry {
-  constructor({ protocol, onWrite } = {}) {
+  constructor({ protocol, onWrite, validateWrite } = {}) {
+    this.validateWrite = validateWrite;
     this.protocol = protocol || {};
     this.onWrite = onWrite || (() => undefined);
     this.tags = new Map();
@@ -87,6 +88,7 @@ export class TagRegistry {
       throw Object.assign(new Error(`Tag is read-only: ${id}`), { code: "VPLC_TAG_READ_ONLY" });
     }
 
+    if (options.source === "external") this.validateWrite?.(tag, value);
     tag.value = normalizeValue(value, tag.dataType);
     tag.timestamp = new Date().toISOString();
     tag.quality = options.quality || "Good";
@@ -112,6 +114,14 @@ export class TagRegistry {
   writeRegisters(unitId, address, values) {
     const start = Number(address);
     const end = start + values.length;
+    // Validate the entire command block before applying its first action.
+    if (this.validateWrite) {
+      for (const tag of this.tags.values()) {
+        const offset = tag.modbus.address - start;
+        if (tag.modbus.unitId === Number(unitId) && tag.readWrite.includes("w") && tag.modbus.length === 1
+          && offset >= 0 && offset < values.length) this.validateWrite(tag, values[offset]);
+      }
+    }
     const affected = [];
 
     for (const tag of this.tags.values()) {

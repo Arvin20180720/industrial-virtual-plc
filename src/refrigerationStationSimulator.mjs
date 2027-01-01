@@ -1,6 +1,8 @@
+import { WATER, deltaT, waterLoop, machineOutput, validateWaterCommand } from "./waterBalance.mjs";
 import { TagRegistry } from "./tagRegistry.mjs";
 import { clamp, round, stableWave } from "./utils.mjs";
 
+const MIN_SUPPLY_C = 3.5;
 const CHILLER_TYPES = new Set(["WaterCooledChiller", "AirCooledChiller", "HeatPumpChiller"]);
 const AUXILIARY_TYPES = new Set(["ChilledWaterPump", "CoolingWaterPump", "CoolingTower"]);
 const VALVE_TYPES = new Set(["ChilledWaterValve", "CoolingWaterValve"]);
@@ -20,6 +22,7 @@ export class RefrigerationStationSimulator {
     };
     this.registry = new TagRegistry({
       protocol: this.protocol,
+      validateWrite: validateWaterCommand,
       onWrite: (tag, value) => this.handleExternalWrite(tag, value),
     });
     this.seconds = 0;
@@ -161,6 +164,10 @@ export class RefrigerationStationSimulator {
       device.position = clamp(Number(value), 0, 100);
       device.state = device.position > 0 ? "running" : "stopped";
     }
+    if (["motorOutputFrequency", "positionCommand"].includes(tag.parameterCode)) {
+      this.updateDevices(0);
+      this.syncInstrumentTags();
+    }
     if (tag.parameterCode === "openCloseCommand" && VALVE_TYPES.has(device.deviceTypeCode)) {
       this.applyCommand(device.id, Number(value) === 2 ? "close" : "open");
     }
@@ -170,7 +177,8 @@ export class RefrigerationStationSimulator {
     const device = this.devices.get(deviceId);
     if (!device) throw vplcError("VPLC_DEVICE_NOT_FOUND", `Unknown device: ${deviceId}`);
     if (command === "start") {
-      device.state = CHILLER_TYPES.has(device.deviceTypeCode) ? "running-unloaded" : "running";
+      device.state = CHILLER_TYPES.has(device.deviceTypeCode)
+        ? (device.loaded ? "running-loaded" : "running-unloaded") : "running";
       device.frequencyHz = AUXILIARY_TYPES.has(device.deviceTypeCode) ? 50 : device.frequencyHz;
     } else if (command === "stop") {
       device.state = "stopped";
@@ -178,7 +186,6 @@ export class RefrigerationStationSimulator {
       device.loadRate = 0;
       device.frequencyHz = 0;
     } else if (command === "load" && CHILLER_TYPES.has(device.deviceTypeCode)) {
-      if (device.state === "stopped") device.state = "running-unloaded";
       device.state = "running-loaded";
       device.loaded = true;
     } else if (command === "unload" && CHILLER_TYPES.has(device.deviceTypeCode)) {
@@ -193,7 +200,8 @@ export class RefrigerationStationSimulator {
     }
     device.lastCommand = command;
     this.registry.recordEvent("device-command", { deviceId, command, state: device.state });
-    this.syncDeviceTags(device);
+    this.updateDevices(0);
+    this.syncInstrumentTags();
     return device;
   }
 
@@ -206,16 +214,14 @@ export class RefrigerationStationSimulator {
     if (["INCREASE", "BAD", "UNAVAILABLE"].includes(scenarioId)) {
       this.process.supplyTemperatureC = 8;
       this.process.demandKw = 1000;
-      this.process.supplyKw = 900;
     } else if (scenarioId === "DECREASE") {
       this.process.supplyTemperatureC = 5;
       this.process.demandKw = 700;
-      this.process.supplyKw = 900;
     } else if (scenarioId === "HOLD") {
       this.process.supplyTemperatureC = 6.5;
       this.process.demandKw = 800;
-      this.process.supplyKw = 800;
     }
+    this.updateDevices(0);
     this.syncInstrumentTags();
     return this.getState();
   }
@@ -225,12 +231,7 @@ export class RefrigerationStationSimulator {
     this.seconds += elapsed;
     this.updateLoad();
     this.updateDevices(elapsed);
-    const thermalMass = Number(this.config.runtime?.thermalMassKwhPerC || 180);
-    const imbalance = this.process.demandKw - this.process.supplyKw;
-    const delta = clamp((imbalance / thermalMass) * (elapsed / 3600), -0.08, 0.08);
-    this.process.supplyTemperatureC = round(clamp(this.process.supplyTemperatureC + delta, 3.5, 15), 4);
-    this.process.returnTemperatureC = round(this.process.supplyTemperatureC + clamp(this.process.demandKw / 180, 3, 7), 3);
-    this.process.electricityKwh = round(this.process.electricityKwh + this.process.totalPowerKw * elapsed / 3600, 4);
+    this.process.electricityKwh += this.process.totalPowerKw * elapsed / 3600;
     this.syncInstrumentTags();
     return this.getState();
   }
@@ -244,39 +245,69 @@ export class RefrigerationStationSimulator {
   }
 
   updateDevices(elapsed) {
-    let supply = 0;
-    let power = 0;
-    let chilledFlow = 0;
-    let coolingFlow = 0;
-    const chilledValvePositions = [];
-    const coolingValvePositions = [];
-    for (const device of this.devices.values()) {
-      if (CHILLER_TYPES.has(device.deviceTypeCode)) {
-        const running = device.state !== "stopped" && device.state !== "fault";
-        const targetLoad = running && device.loaded ? clamp(55 + (this.process.supplyTemperatureC - this.process.targetTemperatureC) * 18, 25, 100) : running ? 12 : 0;
-        device.loadRate = approach(device.loadRate, targetLoad, 22, elapsed);
-        device.coolingCapacityKw = round(Number(device.ratedCoolingCapacityKw || 0) * device.loadRate / 100, 2);
-        device.motorPowerKw = running ? round(device.coolingCapacityKw / Number(device.nominalCop || 5), 2) : 0;
-        supply += device.coolingCapacityKw;
-        power += device.motorPowerKw;
-      } else if (AUXILIARY_TYPES.has(device.deviceTypeCode)) {
-        const running = device.state === "running";
-        device.motorPowerKw = running ? round(Number(device.ratedPowerKw || 0) * Math.max(0.15, (device.frequencyHz / 50) ** 3), 2) : 0;
-        power += device.motorPowerKw;
-        if (device.deviceTypeCode === "ChilledWaterPump") chilledFlow += running ? Number(device.ratedFlowM3H || 0) * device.frequencyHz / 50 : 0;
-        if (device.deviceTypeCode === "CoolingWaterPump") coolingFlow += running ? Number(device.ratedFlowM3H || 0) * device.frequencyHz / 50 : 0;
-      } else if (VALVE_TYPES.has(device.deviceTypeCode)) {
-        if (device.deviceTypeCode === "ChilledWaterValve") chilledValvePositions.push(device.position);
-        else coolingValvePositions.push(device.position);
+    const devices = [...this.devices.values()];
+    const units = devices.filter(d => CHILLER_TYPES.has(d.deviceTypeCode));
+    const chilled = waterLoop(devices, "ChilledWater", units);
+    const cooling = waterLoop(devices, "CoolingWater", units.filter(d => d.deviceTypeCode === "WaterCooledChiller"));
+    const p = this.process;
+    p.chilledWaterFlowM3H = chilled.flow;
+    p.coolingWaterFlowM3H = cooling.flow;
+    p.supplyKw = p.totalPowerKw = 0;
+    const mass = Number(this.config.runtime?.thermalMassKwhPerC || 180);
+    const initialSupply = p.supplyTemperatureC;
+    const supplyAt = kw => clamp(initialSupply + (p.demandKw - kw) * elapsed / (3600 * mass), MIN_SUPPLY_C, 15);
+    const target = clamp(55 + (p.supplyTemperatureC - p.targetTemperatureC) * 18, 25, 100);
+    // Demo design spans: chilled water 6.5–12 C, condenser water 27–32 C.
+    const span = (this.config.runtime?.initialReturnTemperatureC ?? 12) - (this.config.runtime?.initialSupplyTemperatureC ?? 6.5);
+    for (const d of devices) {
+      if (AUXILIARY_TYPES.has(d.deviceTypeCode)) {
+        d.motorPowerKw = d.state === "running" ? round(Number(d.ratedPowerKw || 0) * Math.max(0.15, (d.frequencyHz / 50) ** 3), 2) : 0;
+      } else if (CHILLER_TYPES.has(d.deviceTypeCode)) {
+        const cop = Number(d.nominalCop) > 0 ? Number(d.nominalCop) : 5;
+        const waterCooled = d.deviceTypeCode === "WaterCooledChiller";
+        d.chilledFlow = chilled.branch(d);
+        d.coolingFlow = waterCooled ? cooling.branch(d) : 0;
+        const limit = Math.min(WATER * d.chilledFlow * (span > 0 ? span : 5.5),
+          waterCooled ? WATER * d.coolingFlow * 5 / (1 + 1 / cop) : Infinity);
+        d.coolingCapacityKw = machineOutput(d, Number(d.ratedCoolingCapacityKw || 0), cop, target, limit, 22, 0.12, elapsed);
       }
-      this.syncDeviceTags(device);
     }
-    const chilledValveFactor = chilledValvePositions.length ? chilledValvePositions.reduce((sum, value) => sum + value, 0) / chilledValvePositions.length / 100 : 1;
-    const coolingValveFactor = coolingValvePositions.length ? coolingValvePositions.reduce((sum, value) => sum + value, 0) / coolingValvePositions.length / 100 : 1;
-    this.process.supplyKw = round(supply, 2);
-    this.process.totalPowerKw = round(power, 2);
-    this.process.chilledWaterFlowM3H = round(chilledFlow * chilledValveFactor, 2);
-    this.process.coolingWaterFlowM3H = round(coolingFlow * coolingValveFactor, 2);
+    // Reducing one branch also lowers the common return temperature. Solve the
+    // allowable drop only when a branch would cross the minimum outlet temperature.
+    const allowedDrop = kw => supplyAt(kw) + deltaT(kw, chilled.flow) - MIN_SUPPLY_C;
+    const requested = units.reduce((sum, d) => sum + d.coolingCapacityKw, 0);
+    const maxDrop = Math.max(0, ...units.map(d => deltaT(d.coolingCapacityKw, d.chilledFlow)));
+    let drop = Infinity;
+    if (maxDrop > allowedDrop(requested)) {
+      let low = 0;
+      let high = maxDrop;
+      for (let i = 0; i < 24; i++) {
+        const mid = (low + high) / 2;
+        const kw = units.reduce((sum, d) => sum + Math.min(d.coolingCapacityKw, WATER * d.chilledFlow * mid), 0);
+        if (mid <= allowedDrop(kw)) low = mid;
+        else high = mid;
+      }
+      drop = low;
+    }
+    let rejected = 0;
+    for (const d of devices) {
+      if (CHILLER_TYPES.has(d.deviceTypeCode)) {
+        const cop = Number(d.nominalCop) > 0 ? Number(d.nominalCop) : 5;
+        const limit = d.chilledFlow > 0 ? WATER * d.chilledFlow * drop : 0;
+        if (d.coolingCapacityKw > limit) {
+          d.coolingCapacityKw = machineOutput(d, Number(d.ratedCoolingCapacityKw || 0), cop, target, limit, 22, 0.12, 0);
+        }
+        d.rejectedKw = d.deviceTypeCode === "WaterCooledChiller" ? d.coolingCapacityKw * (1 + 1 / cop) : 0;
+        rejected += d.rejectedKw;
+        p.supplyKw += d.coolingCapacityKw;
+      }
+      p.totalPowerKw += d.motorPowerKw;
+      this.syncDeviceTags(d);
+    }
+    p.supplyTemperatureC = supplyAt(p.supplyKw);
+    p.returnTemperatureC = p.supplyTemperatureC + deltaT(p.supplyKw, chilled.flow);
+    p.supplyKw = round(p.supplyKw, 4);
+    p.coolingReturnC = 27 + deltaT(rejected, cooling.flow);
   }
 
   syncDeviceTags(device) {
@@ -286,15 +317,7 @@ export class RefrigerationStationSimulator {
     this.registry.setCodeValue(device.id, "motorPower", device.motorPowerKw);
     this.registry.setCodeValue(device.id, "coolingCapacity", device.coolingCapacityKw);
     this.registry.setCodeValue(device.id, "currentLoadRate", device.loadRate);
-    this.registry.setCodeValue(device.id, "chilledWaterSupplyTemperature", this.process.supplyTemperatureC);
-    this.registry.setCodeValue(device.id, "chilledWaterReturnTemperature", this.process.returnTemperatureC);
-    this.registry.setCodeValue(device.id, "coolingWaterInletTemperature", 32);
-    this.registry.setCodeValue(device.id, "coolingWaterOutletTemperature", 27);
-    this.registry.setCodeValue(device.id, "chilledWaterFlow", this.process.chilledWaterFlowM3H);
-    this.registry.setCodeValue(device.id, "coolingWaterFlow", this.process.coolingWaterFlowM3H);
-    this.registry.setCodeValue(device.id, "flowFeedback", device.deviceTypeCode === "ChilledWaterPump"
-      ? Number(device.ratedFlowM3H || 0) * device.frequencyHz / 50
-      : Number(device.ratedFlowM3H || 0) * device.frequencyHz / 50);
+    this.registry.setCodeValue(device.id, "flowFeedback", device.flow ?? 0);
     this.registry.setCodeValue(device.id, "differentialPressure", 180 * (device.frequencyHz / 50) ** 2);
     this.registry.setCodeValue(device.id, "evaporatorDifferentialPressure", 55);
     this.registry.setCodeValue(device.id, "condenserDifferentialPressure", 65);
@@ -306,11 +329,17 @@ export class RefrigerationStationSimulator {
   }
 
   syncInstrumentTags() {
+    const p = this.process;
     for (const device of this.devices.values()) {
-      this.registry.setCodeValue(device.id, "chilledWaterSupplyTemperature", this.process.supplyTemperatureC);
-      this.registry.setCodeValue(device.id, "chilledWaterReturnTemperature", this.process.returnTemperatureC);
+      const unit = CHILLER_TYPES.has(device.deviceTypeCode);
+      const tower = device.deviceTypeCode === "CoolingTower";
+      this.registry.setCodeValue(device.id, "chilledWaterSupplyTemperature", unit
+        ? p.returnTemperatureC - deltaT(device.coolingCapacityKw, device.chilledFlow) : p.supplyTemperatureC);
+      this.registry.setCodeValue(device.id, "chilledWaterReturnTemperature", p.returnTemperatureC);
+      this.registry.setCodeValue(device.id, "coolingWaterInletTemperature", tower ? p.coolingReturnC : 27);
+      this.registry.setCodeValue(device.id, "coolingWaterOutletTemperature", tower ? 27 : 27 + deltaT(device.rejectedKw, device.coolingFlow));
       this.registry.setCodeValue(device.id, "coolingWaterSupplyTemperature", 27);
-      this.registry.setCodeValue(device.id, "coolingWaterReturnTemperature", 32);
+      this.registry.setCodeValue(device.id, "coolingWaterReturnTemperature", p.coolingReturnC);
       this.registry.setCodeValue(device.id, "chilledWaterSupplyPressure", 420);
       this.registry.setCodeValue(device.id, "chilledWaterReturnPressure", 220);
       this.registry.setCodeValue(device.id, "chilledWaterDifferentialPressure", 200);
@@ -319,8 +348,8 @@ export class RefrigerationStationSimulator {
       this.registry.setCodeValue(device.id, "coolingWaterDifferentialPressure", 150);
       this.registry.setCodeValue(device.id, "coolingDemand", this.process.demandKw);
       this.registry.setCodeValue(device.id, "coolingSupply", this.process.supplyKw);
-      this.registry.setCodeValue(device.id, "chilledWaterFlow", this.process.chilledWaterFlowM3H);
-      this.registry.setCodeValue(device.id, "coolingWaterFlow", this.process.coolingWaterFlowM3H);
+      this.registry.setCodeValue(device.id, "chilledWaterFlow", unit ? device.chilledFlow : p.chilledWaterFlowM3H);
+      this.registry.setCodeValue(device.id, "coolingWaterFlow", unit ? device.coolingFlow : p.coolingWaterFlowM3H);
       this.registry.setCodeValue(device.id, "power", this.process.totalPowerKw);
       this.registry.setCodeValue(device.id, "electricity", this.process.electricityKwh);
       this.registry.setCodeValue(device.id, "outdoorDryBulbTemperature", 32 + 2 * stableWave(this.seconds, 1800, 0.2));
@@ -404,12 +433,6 @@ function createRuntimeDevice(device) {
     position: VALVE_TYPES.has(device.deviceTypeCode) ? Number(device.initialPosition ?? 100) : 0,
     lastCommand: "",
   };
-}
-
-function approach(current, target, ratePerSecond, elapsed) {
-  const step = Math.max(0.001, ratePerSecond) * Math.max(1, elapsed);
-  if (current < target) return round(Math.min(target, current + step), 4);
-  return round(Math.max(target, current - step), 4);
 }
 
 function vplcError(code, message) {

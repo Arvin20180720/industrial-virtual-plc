@@ -97,6 +97,13 @@ test("VPLC-CONV-AT-004 loads refrigeration as a configuration identity on the sa
   for (let index = 1; index <= 5; index += 1) {
     await post(application.rest.url, `/api/device/chiller-${String(index).padStart(2, "0")}/command`, { command: "load" });
   }
+  const dry = (await post(application.rest.url, "/api/tick", { seconds: 1 })).state;
+  assert.equal(dry.process.supplyKw, 0);
+  for (const pump of ["chw-pump", "cw-pump"]) {
+    for (let index = 1; index <= 5; index++) {
+      await post(application.rest.url, `/api/device/${pump}-${String(index).padStart(2, "0")}/command`, { command: "start" });
+    }
+  }
   const after = (await post(application.rest.url, "/api/tick", { seconds: 120 })).state;
   assert.equal(after.summary.loadedChillers, 5);
   assert.ok(after.process.supplyKw > after.process.demandKw);

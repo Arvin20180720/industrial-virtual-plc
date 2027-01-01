@@ -1,3 +1,4 @@
+import { monitorRows, stateMaps, updateCompressor, updateDryer } from "./integratedAirMonitoring.mjs";
 import { TagRegistry } from "./tagRegistry.mjs";
 import { handleModbusRequest } from "./protocols/modbusCodec.mjs";
 import { clamp } from "./utils.mjs";
@@ -7,13 +8,14 @@ export function createIntegratedAir(config) {
   const registry = new TagRegistry();
   const { storage, cycleSeconds, demand } = config.simulation;
   const devices = config.devices.map(d => ({
-    ...d, state: d.unit <= 5 ? 2 : 1, fault: 0, target: 7, outputs: [0,0,0,0],
+    ...d, conditions:[], online:true, remote:true, manual:false, maintenance:false,
+    sleep:false, loads:0, postOil:0, state: d.unit <= 5 ? 2 : 1, fault: 0, target: 7, outputs: [0,0,0,0],
     flowNow: 0, kw: 0, starts: 0, hours: 0, loadedHours: 0, volume: 0, age: 0,
   }));
   const station = { unit: 11, name: "母管及用气负荷" };
   let pressure = 6.9, time = 0, requested = demand[0], consumed = 0;
   const writes = new Map(), readings = [];
-  function point(d, code, name, address, read, unit = "", type = "f32", mode = "r", write, remark = "") {
+  function point(d, code, name, address, read, unit = "", type = "f32", mode = "r", write, remark = "", valid) {
     const u = d.unit, coil = code.startsWith("doPulse");
     const tag = registry.addTag({
       deviceId: "U"+u, deviceName:d.name, unitId:u, address, parameterCode:code, parameterName:name,
@@ -23,22 +25,30 @@ export function createIntegratedAir(config) {
     });
     if (!write) tag.modbus.functionCodeWrite="";
     if (write) writes.set(u+":"+address,{tag,write});
-    readings.push([tag,read]);
+    readings.push([tag,read,valid]);
   }
   // PC aliases describe only the import view. Keep the live tags and wire format intact.
   const pcAliases = new Map();
   const commandValues = new Map();
   const pulseMs = 600;
-  const standardCodes = new Set(["unitDischargePressure", "accumulatedRunTime", "motorCurrent",
+  const mappings = new Map();
+  const standardCodes = new Set(["maintainStatus","currentLoadRate","unitDischargePressure", "accumulatedRunTime", "motorCurrent",
     "motorOutputFrequency", "loadPressure", "unloadPressure", "targetPressure", "IGVOpening", "BOVOpening"]);
   function refresh() {
-    for (const [tag,read] of readings) registry.setValue(tag.id,read());
+    for (const [tag,read,valid] of readings) {
+      const value=read();
+      if(!Number.isFinite(value)) throw Error("无效模拟值 "+tag.id);
+      const good=devices[tag.modbus.unitId-1]?.online!==false && (!valid || valid());
+      registry.setValue(tag.id,value,{quality:good?"Good":"Bad"});
+    }
   }
   function action(d,op) {
+    if (!d.remote || (op!==1 && (d.fault===2 || d.sleep))) throw Error("设备不可控");
     if (op===0 && d.state===2) { d.state=4; d.starts++; d.age=0; }
-    if (op===1) d.state=2;
+    if (op===1) stop(d);
     if (op>=2) {
       if (d.state===2) throw Error("设备已停止");
+      if(op===2 && d.state!==3) d.loads++;
       d.state=op===2?3:4;
     }
     if (d.state!==3) d.flowNow=0;
@@ -50,15 +60,20 @@ export function createIntegratedAir(config) {
   }
   for (const d of devices) {
     const u=d.unit, model=config.models[d.model];
-    point(d,"runStatus","运行状态",9000,()=>d.state,"","u16","r",null,"1运行 2停机 3加载 4卸载");
-    point(d,"errorStatus","故障状态",9001,()=>d.fault,"","u16","r",null,"0正常 1轻故障 2重故障");
-    point(d,"controlMode","控制模式",9002,()=>1,"","u16","r",null,"1远程");
-    for (const p of model.params) {
-      if (p["读写类型"]==="只写"||p["参数编码"]==="controlCommand") continue;
-      const code = p["参数编码"] === "motorOutputCurrent" ? "motorCurrent" : p["参数编码"];
-      if (u <= 5 && standardCodes.has(code) && !(u >= 4 && code === "targetPressure")) pcAliases.set(d.unit + ":v" + p.row, code);
-      point(d,"v"+p.row,p["参数名称"],p.address,()=>value(d,p),p["单位"]||"","f32","r",null,
-        p["参数编码"]+" · 原表第"+p.row+"行 · 已转工程量");
+    // Model scratch values include signals that do not exist on every device.
+    Object.defineProperty(d,"values",{value:{}});
+    if(u===4 || u===5) Object.defineProperty(d,"targetCurrent",{enumerable:true,get:()=>4+1.6*d.target});
+    point(d,"runStatus","运行状态",9000,()=>d.state,"","u16","r",null,u<=5?"1运行 2停机 3加载 4卸载":"模拟状态 1运行 2停机");
+    point(d,"errorStatus","故障状态",9001,()=>d.fault,"","u16","r",null,"模拟状态 0正常 1轻故障 2重故障");
+    if(u<=8) point(d,"controlMode","控制模式",9002,()=>+d.remote,"","u16","r",null,"模拟许可 0本地 1远程");
+    for (const row of monitorRows[d.model]) {
+      const p=model.params.find(x=>x.row===row);
+      const key=p.参数编码, id=u+":v"+row;
+      const code=({motorOutputCurrent:"motorCurrent",capacitypercentage:"currentLoadRate"})[key] || key;
+      if(standardCodes.has(code)) pcAliases.set(id,code);
+      if(stateMaps[key]) mappings.set(id,stateMaps[key]);
+      point(d,"v"+row,p.参数名称,p.address,()=>d.values[key],p.单位==="℃td"?"℃":p.单位,stateMaps[key]?"u16":"f32","r",null,
+        key+" · 原表第"+row+"行 · 模拟工程量",key==="pressureDewPoint"?()=>d.dewPointValid:undefined);
     }
     if (u<=3) {
       const cmd=model.params.find(p=>p["参数编码"]==="controlCommand");
@@ -81,23 +96,29 @@ export function createIntegratedAir(config) {
           timers.get(d)[i]=setTimeout(()=>{d.outputs[i]=0;refresh();},pulseMs).unref();
         },`写1触发，${pulseMs} ms自复位`);
       });
-      point(d,"targetPressure","AO 目标压力",20,()=>d.target,"bar","f32","rw",v=>{d.target=bounded(v,0,10);},"0～10 bar 对应4～20 mA");
-      point(d,"targetCurrent","AO 给定电流",22,()=>4+1.6*d.target,"mA");
+      point(d,"targetPressure","AO 目标压力",20,()=>d.target,"bar","f32","rw",v=>{
+        if(!d.remote || d.fault===2) throw Error("设备不可控");
+        d.target=bounded(v,0,10);
+      },"0～10 bar 对应4～20 mA");
+      if(u===4){
+        point(d,"IGVOpening","模拟 IGV 开度",9014,()=>d.igv,"%");
+        point(d,"BOVOpening","模拟 BOV 开度",9016,()=>d.bov,"%");
+      }
     }
     if (u<=5) {
       point(d,"delivery","有效供气量",9010,()=>d.flowNow,"m³/min");
-      point(d,"inputPower","模拟输入功率",9012,()=>d.kw,"kW");
-    }
+      point(d,"inputPower","模拟机组输入功率",9012,()=>d.kw,"kW");
+      compute(d,true);
+    } else updateDryer(d,pressure,consumed,false);
   }
   const timers=new WeakMap();
   const total=k=>devices.reduce((sum,d)=>sum+d[k],0);
   point(station,"airPressure","母管压力",100,()=>pressure,"bar");
   point(station,"airTotalAirActualFlow","总供气流量",102,()=>total("flowNow"),"m³/min");
-  point(station,"demandAirFlow","用气需求",104,()=>requested,"m³/min");
   point(station,"consumedFlow","实际用气",106,()=>consumed,"m³/min");
   point(station,"power","空压机总功率",108,()=>total("kw"),"kW");
 
-  function compute(d) {
+  function compute(d,advance=false) {
     const screw=d.unit<=3, running=d.state!==2, loaded=d.state===3;
     const ratio=loaded?clamp(0.73+(d.target-pressure)*1.6,0,1):0;
     d.flowNow=d.flow*(screw&&loaded?Math.max(.3,ratio):ratio);
@@ -105,6 +126,8 @@ export function createIntegratedAir(config) {
     d.hz=screw&&running?(loaded?50*d.flowNow/d.flow:15):0;
     d.igv=loaded?Math.max(60,ratio*100):0;
     d.bov=loaded?Math.max(0,100-ratio*100/.6):running?100:0;
+    d.samplePressure=pressure;
+    updateCompressor(d,pressure,advance);
   }
   function step(){
     time++;
@@ -114,45 +137,54 @@ export function createIntegratedAir(config) {
       if(d.state!==2){
         d.age++; d.hours+=1/3600;
         if(d.unit<=3&&d.age>=6){
-          if(pressure<d.target+.1) d.state=3;
-          if(pressure>d.target+.4) d.state=4;
+          if(pressure<d.values.loadPressure) d.state=3;
+          if(pressure>d.values.unloadPressure) d.state=4;
         }
       }
-      compute(d);
+      if(d.postOil>0) d.postOil--;
       if(d.state===3)d.loadedHours+=1/3600;
+      compute(d,true);
       d.volume+=d.flowNow/60;
     }
     consumed=Math.min(requested,total("flowNow")+pressure*storage);
     pressure=Math.max(0,pressure+(total("flowNow")-consumed)/storage);
+    for(const d of devices.slice(5)) updateDryer(d,pressure,consumed,true);
   }
-  function value(d,p){
-    const k=p["参数编码"],u=d.unit,on=d.state!==2,load=d.state===3;
-    if(k==="runStatus")return u===1?({2:10,4:7,3:8})[d.state]:u===2?(on?load?6:2:0):u===10?16384:+on;
-    if(k==="loadStatus")return +load;
-    if(k==="motorRunStatus"||k==="oilPumpRunStatus")return +on;
-    if(k==="controlMode"||k==="manualAutoStatus")return 1;
-    if(k.startsWith("errorStatus"))return d.fault;
-    if(k==="pressureDewPoint")return -36+Math.sin(time/70+u);
-    if(k==="IGVOpening")return d.igv;
-    if(k==="BOVOpening")return d.bov;
-    if(k==="motorOutputFrequency")return d.hz;
-    if(k==="motorOutputPower")return d.kw;
-    if(k==="motorSpeed")return d.hz*30;
-    if(/^motor.*Current$/.test(k))return d.kw*(u<4?1.7:.11);
-    if(k==="accumulatedRunTime")return d.hours;
-    if(k==="accumulatedLoadTime")return d.loadedHours;
-    if(k==="measuredStandardFlowCumulant")return d.volume;
-    if(k==="startTimes")return d.starts;
-    if(k.startsWith("targetPressure")||k==="SystemPressureSetpoint")return d.target;
-    if(k.startsWith("unloadPressure"))return d.target+.4;
-    if(k.startsWith("loadPressure"))return d.target-.1;
-    if(k==="systemPressure")return pressure;
-    if(/DischargePressure|sumpPressure/.test(k))return load?pressure+.08:0;
-    if(/温度/.test(p["参数名称"]))return 26+(on?9:0)+(load?30:0)+Math.sin(time/60+u);
-    return 0;
+  function stop(d){
+    if(d.unit===5 && d.state!==2) d.postOil=30;
+    d.state=2;
+  }
+  // Simulator only. No scenario is exposed as a Modbus command.
+  function setScenario(id){
+    const [,unit,mode]=/^U(10|[1-9]):([a-zA-Z]+)$/.exec(id) || [];
+    const u=Number(unit), d=devices[u-1];
+    if(!d) throw Error("无效设备");
+    const previous=d.state;
+    if(mode==="offline" || mode==="online") d.online=mode==="online";
+    else if(mode==="fault"){ d.fault=2; stop(d); }
+    else if(mode==="warning") d.fault=Math.max(1,d.fault);
+    else if(mode==="clearFault"){ d.fault=0; if(u>5) d.state=1; }
+    else if(u<=8 && ["remote","local"].includes(mode)) d.remote=mode==="remote";
+    else if([3,4].includes(u) && ["manual","auto"].includes(mode)) d.manual=mode==="manual";
+    else if(u===2 && ["sleep","wake"].includes(mode)){
+      d.sleep=mode==="sleep";
+      if(d.sleep) stop(d);
+    }
+    else if(mode==="maintenance" && [1,3,4,5,6,7,8].includes(u)) d.maintenance=true;
+    else if(mode==="normal"){ d.conditions=[]; d.maintenance=false; }
+    else if(({clogged:[1,2,3],hotBearing:[1,5],vibration:[5],pumpOff:[5],heaterOff:[10],blowerOff:[10]})[mode]?.includes(u)) {
+      if(!d.conditions.includes(mode)) d.conditions.push(mode);
+    }
+    else throw Error("不支持该模拟工况");
+    if(u>5) updateDryer(d,pressure,consumed,false);
+    else if(previous!==d.state) compute(d);
+    else updateCompressor(d,d.samplePressure,false);
+    refresh();
+    return this.getState();
   }
   function set(item,value){
     if(!item||!Number.isFinite(value))throw Error("无效写入");
+    if(!devices[item.tag.modbus.unitId-1].online) throw Error("设备离线");
     item.write(value);
     registry.recordEvent(item.tag.parameterName+" "+value,item.tag.modbus);
     refresh();
@@ -163,6 +195,7 @@ export function createIntegratedAir(config) {
     const reply=(...pdu)=>Buffer.from([...m.subarray(0,5),pdu.length+1,u,...pdu]);
     const bad=()=>reply(fc|128,2);
     if(a<0||u<1||u>11)return bad();
+    if(devices[u-1]?.online===false) return reply(fc|128,11);
     if(fc===1||fc===5){
       if(m.length!==12||u<4||u>5||a>=4)return bad();
       if(fc===1)return n&&a+n<=4?reply(1,1,devices[u-1].outputs.slice(a,a+n).reduce((v,b,i)=>v+(b<<i),0)):bad();
@@ -170,7 +203,10 @@ export function createIntegratedAir(config) {
       try{set(writes.get(u+":"+a),+!!n);return m;}catch{return bad();}
     }
     if(fc===3){
-      if(m.length!==12||!n||n>125||a<4||!registry.listTags().some(t=>t.modbus.unitId===u&&t.modbus.address<a+n&&t.modbus.address+t.modbus.length>a&&t.readWrite!=="w"))return bad();
+      if(m.length!==12||!n||n>125||a<4||a+n>65536)return bad();
+      const readable=registry.listTags().some(t=>t.modbus.unitId===u && t.readWrite!=="w"
+        && t.modbus.address<a+n && t.modbus.address+t.modbus.length>a);
+      if(!readable)return bad();
     }else if(fc===6){
       if(m.length!==12||u>3||!writes.has(u+":"+a))return bad();
     }else if(fc===16){
@@ -181,23 +217,22 @@ export function createIntegratedAir(config) {
   }
   refresh();
   return {
-    handleFrame,updateProtocol:p=>registry.updateProtocol(p),
+    setScenario,handleFrame,updateProtocol:p=>registry.updateProtocol(p),
     getState:()=>({summary:{deviceCount:devices.length,tagCount:registry.tags.size,pressure,requested,consumed,supply:total("flowNow"),time},devices,events:registry.events}),
     getPcPointTable: () => registry.exportPointTable().map(row => {
       const { parameterCode: key, unitId } = row;
       const pc = pcAliases.get(unitId + ":" + key);
-      const raw = /^v[0-9]+$/.test(key) && !pc;
+      const mapping=mappings.get(unitId+":"+key);
       const instrument = {
         airPressure: ["母管压力变送器", "压力传感器"],
         airTotalAirActualFlow: ["母管流量及用气计量", "流量计"],
-        demandAirFlow: ["母管流量及用气计量", "流量计", "requestedFlow", "仿真用气需求"],
         consumedFlow: ["母管流量及用气计量", "流量计", "demandAirFlow", "末端用气流量"],
         power: ["空压机总功率电表", "电表"],
       }[key];
       return {
         ...row,
         pcFields: {
-          runStatus: { 状态映射: "2=停机;1=运行;3=加载;4=卸载", 额定功率: devices.find(d => d.unit === unitId)?.power, 公称容积流量: devices.find(d => d.unit === unitId)?.flow },
+          runStatus: { 状态映射: unitId>5?"2=停机;1=运行":"2=停机;1=运行;3=加载;4=卸载", 额定功率: devices.find(d => d.unit === unitId)?.power, 公称容积流量: devices.find(d => d.unit === unitId)?.flow },
           errorStatus: { 状态映射: "0=正常;1=轻故障;2=重故障" },
           controlMode: { 状态映射: "0=本地;1=远程" },
           startStopCommand: { 启动值: commandValues.get(unitId)?.[0], 停机值: commandValues.get(unitId)?.[1] },
@@ -205,10 +240,10 @@ export function createIntegratedAir(config) {
         }[key] ?? (/^doPulse[0-3]$/.test(key) ? {
           [["启动值","停机值","加载值","卸载值"][Number(key.at(-1))]]: 1,
           自复位毫秒: pulseMs, 允许下限: 0, 允许上限: 1, 读取未命中: 1,
-        } : {}),
+        } : mapping ? {状态映射:mapping} : {}),
         unit: row.unit === "m³/min" ? "m3/min" : row.unit,
-        pcCode: pc || instrument?.[2] || ({ delivery: "outletAirFlow", inputPower: "motorPower" })[key] || key,
-        parameterName: raw ? "原表" + key.slice(1) + " " + row.parameterName + "（原值）" : instrument?.[3] || row.parameterName,
+        pcCode: pc || instrument?.[2] || ({ delivery: "outletAirFlow" })[key] || key,
+        parameterName: instrument?.[3] || row.parameterName,
         deviceTypeCode: unitId <= 3 ? "变频螺杆空压机" : instrument?.[1] || (row.deviceTypeCode === "吸干机" ? "吸附式干燥机" : row.deviceTypeCode),
         deviceName: instrument?.[0] || row.deviceName,
       };

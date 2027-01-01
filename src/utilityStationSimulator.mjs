@@ -1,3 +1,4 @@
+import { WATER, deltaT, waterLoop, machineOutput, validateWaterCommand } from "./waterBalance.mjs";
 import { TagRegistry } from "./tagRegistry.mjs";
 import { clamp, round, stableWave } from "./utils.mjs";
 
@@ -25,6 +26,7 @@ export class UtilityStationSimulator {
     };
     this.registry = new TagRegistry({
       protocol: this.protocol,
+      validateWrite: this.domain === "ventilation" ? undefined : validateWaterCommand,
       onWrite: (tag, value) => this.handleExternalWrite(tag, value),
     });
     this.seconds = 0;
@@ -38,6 +40,8 @@ export class UtilityStationSimulator {
       this.devices.set(device.id, device);
       this.registerDeviceTags(device);
     }
+    this.exchangerCapacity = [...this.devices.values()].reduce((sum, d) =>
+      sum + (d.deviceTypeCode === "HeatExchanger" ? Number(d.ratedThermalCapacityKw || 0) : 0), 0);
     this.tick(1);
   }
 
@@ -128,13 +132,20 @@ export class UtilityStationSimulator {
       device.position = clamp(Number(value), 0, 100);
       device.state = device.position > 0 ? "running" : "stopped";
     }
+    if (this.domain !== "ventilation" && ["motorOutputFrequency", "positionCommand"].includes(tag.parameterCode)) {
+      this.updateDevices(0);
+      this.updateProcess(0);
+      this.syncInstrumentTags();
+    }
+    this.onRuntimeChange?.();
   }
 
   applyCommand(deviceId, command) {
     const device = this.devices.get(deviceId);
     if (!device) throw utilityError("VPLC_DEVICE_NOT_FOUND", `Unknown device: ${deviceId}`);
     if (command === "start") {
-      device.state = HEAT_PUMP_TYPES.has(device.deviceTypeCode) ? "running-unloaded" : "running";
+      device.state = HEAT_PUMP_TYPES.has(device.deviceTypeCode)
+        ? (device.loaded ? "running-loaded" : "running-unloaded") : "running";
       if (MOTOR_TYPES.has(device.deviceTypeCode)) device.frequencyHz = 50;
     } else if (command === "stop") {
       device.state = "stopped";
@@ -145,7 +156,7 @@ export class UtilityStationSimulator {
       device.state = "running-loaded";
       device.loaded = true;
     } else if (command === "unload" && HEAT_PUMP_TYPES.has(device.deviceTypeCode)) {
-      device.state = "running-unloaded";
+      if (device.state !== "stopped") device.state = "running-unloaded";
       device.loaded = false;
     } else if (command === "open" && VALVE_TYPES.has(device.deviceTypeCode)) {
       device.state = "running";
@@ -156,7 +167,13 @@ export class UtilityStationSimulator {
     }
     device.lastCommand = command;
     this.registry.recordEvent("device-command", { deviceId, command, state: device.state });
-    this.syncDeviceTags(device);
+    if (this.domain === "ventilation") this.syncDeviceTags(device);
+    else {
+      this.updateDevices(0);
+      this.updateProcess(0);
+      this.syncInstrumentTags();
+    }
+    this.onRuntimeChange?.();
     return device;
   }
 
@@ -172,6 +189,7 @@ export class UtilityStationSimulator {
     else if (scenarioId === "DECREASE") this.process.demand = base * 0.7;
     else this.process.demand = base;
     this.syncInstrumentTags();
+    this.onRuntimeChange?.();
     return this.getState();
   }
 
@@ -181,7 +199,8 @@ export class UtilityStationSimulator {
     this.updateDemand();
     this.updateDevices(elapsed);
     this.updateProcess(elapsed);
-    this.process.electricityKwh = round(this.process.electricityKwh + this.process.totalPowerKw * elapsed / 3600, 4);
+    this.process.electricityKwh += this.process.totalPowerKw * elapsed / 3600;
+    if (this.domain === "ventilation") this.process.electricityKwh = round(this.process.electricityKwh, 4);
     this.syncInstrumentTags();
     return this.getState();
   }
@@ -198,49 +217,56 @@ export class UtilityStationSimulator {
     let totalPower = 0;
     let supplyAirFlow = 0;
     let exhaustAirFlow = 0;
-    let pcwFlow = 0;
-    let sourceFlow = 0;
-    let loadFlow = 0;
     let thermalSupply = 0;
     const valvePositions = [];
+    const devices = [...this.devices.values()];
+    const p = this.process;
+    if (this.domain === "circulating-water") {
+      p.waterFlowM3H = waterLoop(devices, "Pcw").flow;
+    } else if (this.domain === "heat-pump") {
+      const units = devices.filter(d => HEAT_PUMP_TYPES.has(d.deviceTypeCode));
+      const source = waterLoop(devices, "SourceWater", units);
+      const load = waterLoop(devices, "LoadWater", units);
+      p.sourceFlowM3H = source.flow;
+      p.loadFlowM3H = load.flow;
+      const target = clamp(55 + (p.targetTemperatureC - p.loadSupplyTemperatureC) * 12, 25, 100);
+      // Source 13–9 C, load 38–45 C. Only productive compressor work enters the heat balance.
+      this.extractedKw = 0;
+      for (const d of units) {
+        const cop = Number(d.nominalCop) > 1 ? Number(d.nominalCop) : 4;
+        d.sourceFlow = source.branch(d);
+        d.loadFlow = load.branch(d);
+        const limit = Math.min(WATER * d.loadFlow * 7, WATER * d.sourceFlow * 4 / (1 - 1 / cop));
+        d.thermalOutputKw = machineOutput(d, Number(d.ratedThermalCapacityKw || 0), cop, target, limit, 18, 0.15, elapsed);
+        d.extractedKw = d.thermalOutputKw * (1 - 1 / cop);
+        this.extractedKw += d.extractedKw;
+        thermalSupply += d.thermalOutputKw;
+        totalPower += d.motorPowerKw;
+      }
+    }
     for (const device of this.devices.values()) {
+      if (device.faultLatched) stopDevice(device);
       if (MOTOR_TYPES.has(device.deviceTypeCode)) {
         const running = device.state === "running";
         const ratio = running ? clamp(device.frequencyHz / 50, 0, 1) : 0;
-        device.flow = round(Number(device.ratedFlow || device.ratedFlowM3H || 0) * ratio, 2);
+        if (this.domain === "ventilation") device.flow = round(Number(device.ratedFlow || device.ratedFlowM3H || 0) * ratio, 2);
         device.differentialPressure = round(Number(device.ratedPressure || device.ratedDifferentialPressureKpa || 0) * ratio ** 2, 2);
         device.motorPowerKw = running ? round(Number(device.ratedPowerKw || 0) * Math.max(0.12, ratio ** 3), 2) : 0;
         totalPower += device.motorPowerKw;
         if (device.deviceTypeCode === "SupplyFan") supplyAirFlow += device.flow;
         if (device.deviceTypeCode === "ExhaustFan") exhaustAirFlow += device.flow;
-        if (device.deviceTypeCode === "PcwPump") pcwFlow += device.flow;
-        if (device.deviceTypeCode === "SourceWaterPump") sourceFlow += device.flow;
-        if (device.deviceTypeCode === "LoadWaterPump") loadFlow += device.flow;
-      } else if (HEAT_PUMP_TYPES.has(device.deviceTypeCode)) {
-        const running = device.state !== "stopped" && device.state !== "fault";
-        const targetLoad = running && device.loaded ? clamp(55 + (this.process.targetTemperatureC - this.process.loadSupplyTemperatureC) * 12, 25, 100) : running ? 15 : 0;
-        device.loadRate = approach(device.loadRate, targetLoad, 18, elapsed);
-        device.thermalOutputKw = round(Number(device.ratedThermalCapacityKw || 0) * device.loadRate / 100, 2);
-        device.motorPowerKw = running ? round(device.thermalOutputKw / Number(device.nominalCop || 4), 2) : 0;
-        thermalSupply += device.thermalOutputKw;
-        totalPower += device.motorPowerKw;
-      } else if (VALVE_TYPES.has(device.deviceTypeCode)) {
+      } else if (device.deviceTypeCode === "AirDamper") {
         valvePositions.push(device.position);
       }
       this.syncDeviceTags(device);
     }
-    const valveFactor = valvePositions.length ? valvePositions.reduce((sum, value) => sum + value, 0) / valvePositions.length / 100 : 1;
-    this.process.totalPowerKw = round(totalPower, 2);
+    const opening = positions => positions.length ? positions.reduce((sum, value) => sum + value, 0) / positions.length / 100 : 1;
+    const valveFactor = opening(valvePositions);
     this.process.supplyAirFlowM3H = round(supplyAirFlow * valveFactor, 2);
     this.process.exhaustAirFlowM3H = round(exhaustAirFlow * valveFactor, 2);
-    this.process.waterFlowM3H = round(pcwFlow * valveFactor, 2);
-    this.process.sourceFlowM3H = round(sourceFlow * valveFactor, 2);
-    this.process.loadFlowM3H = round(loadFlow * valveFactor, 2);
-    this.process.supply = round(this.domain === "ventilation"
-      ? this.process.supplyAirFlowM3H
-      : this.domain === "circulating-water"
-        ? this.process.waterFlowM3H
-        : thermalSupply, 2);
+    this.process.totalPowerKw = this.domain === "ventilation" ? round(totalPower, 2) : totalPower;
+    p.supply = this.domain === "ventilation" ? p.supplyAirFlowM3H
+      : this.domain === "circulating-water" ? p.waterFlowM3H : round(thermalSupply, 4);
   }
 
   updateProcess(elapsed) {
@@ -258,20 +284,23 @@ export class UtilityStationSimulator {
       const ratio = this.process.waterFlowM3H / ratedFlow;
       this.process.differentialPressureKpa = round(clamp(20 + 210 * ratio ** 2, 0, 350), 2);
       this.process.thermalDemandKw = this.process.demand;
-      this.process.thermalSupplyKw = round(Math.min(this.process.demand * 1.05, this.process.waterFlowM3H * 4.186 * 5 / 3.6), 2);
-      const imbalance = this.process.thermalDemandKw - this.process.thermalSupplyKw;
-      this.process.supplyTemperatureC = round(clamp(this.process.supplyTemperatureC + imbalance * elapsed / 4_000_000, 15, 35), 3);
-      this.process.returnTemperatureC = round(this.process.supplyTemperatureC + clamp(this.process.thermalDemandKw / 600, 3, 8), 3);
+      const p = this.process;
+      const design = this.config.runtime?.initialSupplyTemperatureC ?? 20;
+      // Use the existing 5% reserve only to recover accumulated heat.
+      const recovery = Math.min(p.demand * 0.05, Math.max(0, p.supplyTemperatureC - design) * 4_000_000 / Math.max(1, elapsed));
+      p.thermalSupplyKw = Math.min(p.demand + recovery, p.waterFlowM3H * WATER * 5, this.exchangerCapacity);
+      p.supplyTemperatureC = clamp(p.supplyTemperatureC + (p.demand - p.thermalSupplyKw) * elapsed / 4_000_000, 15, 35);
+      p.returnTemperatureC = p.supplyTemperatureC + deltaT(p.thermalSupplyKw, p.waterFlowM3H);
       this.process.conductivityUsCm = round(650 + 30 * stableWave(this.seconds, 2400, 0.5), 2);
       return;
     }
     this.process.thermalDemandKw = this.process.demand;
     this.process.thermalSupplyKw = this.process.supply;
     const imbalance = this.process.thermalDemandKw - this.process.thermalSupplyKw;
-    this.process.loadSupplyTemperatureC = round(clamp(this.process.loadSupplyTemperatureC - imbalance * elapsed / 2_500_000, 30, 60), 3);
-    this.process.loadReturnTemperatureC = round(this.process.loadSupplyTemperatureC - clamp(this.process.thermalDemandKw / 400, 4, 8), 3);
+    this.process.loadSupplyTemperatureC = clamp(this.process.loadSupplyTemperatureC - imbalance * elapsed / 2_500_000, 30, 60);
+    this.process.loadReturnTemperatureC = this.process.loadSupplyTemperatureC - deltaT(this.process.thermalSupplyKw, this.process.loadFlowM3H);
     this.process.sourceInletTemperatureC = round(13 + 1.5 * stableWave(this.seconds, 1800, 0.15), 3);
-    this.process.sourceOutletTemperatureC = round(this.process.sourceInletTemperatureC - clamp(this.process.thermalSupplyKw / 900, 2, 5), 3);
+    this.process.sourceOutletTemperatureC = this.process.sourceInletTemperatureC - deltaT(this.extractedKw, this.process.sourceFlowM3H);
     this.process.loadDifferentialPressureKpa = round(clamp(20 + this.process.loadFlowM3H / 5, 0, 240), 2);
     this.process.sourceDifferentialPressureKpa = round(clamp(18 + this.process.sourceFlowM3H / 6, 0, 220), 2);
     this.process.outdoorTemperatureC = round(6 + 3 * stableWave(this.seconds, 2400, 0.4), 2);
@@ -289,10 +318,6 @@ export class UtilityStationSimulator {
     this.registry.setCodeValue(device.id, "ductPressure", device.differentialPressure);
     this.registry.setCodeValue(device.id, "thermalOutput", device.thermalOutputKw);
     this.registry.setCodeValue(device.id, "currentLoadRate", device.loadRate);
-    this.registry.setCodeValue(device.id, "loadSupplyTemperature", this.process.loadSupplyTemperatureC);
-    this.registry.setCodeValue(device.id, "loadReturnTemperature", this.process.loadReturnTemperatureC);
-    this.registry.setCodeValue(device.id, "sourceInletTemperature", this.process.sourceInletTemperatureC);
-    this.registry.setCodeValue(device.id, "sourceOutletTemperature", this.process.sourceOutletTemperatureC);
     this.registry.setCodeValue(device.id, "defrostStatus", 0);
     this.registry.setCodeValue(device.id, "positionFeedback", device.position);
     this.registry.setCodeValue(device.id, "positionCommand", device.position);
@@ -301,6 +326,14 @@ export class UtilityStationSimulator {
   syncInstrumentTags() {
     for (const device of this.devices.values()) {
       const values = instrumentValues(this.process, this.seconds);
+      if (device.deviceTypeCode === "HeatExchanger") {
+        const share = this.exchangerCapacity ? device.ratedThermalCapacityKw / this.exchangerCapacity : 0;
+        values.waterFlow *= share;
+        values.thermalSupply *= share;
+      } else if (HEAT_PUMP_TYPES.has(device.deviceTypeCode)) {
+        values.loadSupplyTemperature = values.loadReturnTemperature + deltaT(device.thermalOutputKw, device.loadFlow);
+        values.sourceOutletTemperature = values.sourceInletTemperature - deltaT(device.extractedKw, device.sourceFlow);
+      }
       for (const [code, value] of Object.entries(values)) this.registry.setCodeValue(device.id, code, value);
       this.registry.setCodeValue(device.id, "dataQuality", this.processQuality === "GOOD" ? 1 : 0);
       this.registry.setCodeValue(device.id, "capabilityAvailability", this.capabilityAvailability === "AVAILABLE" ? 1 : 0);
@@ -357,12 +390,75 @@ export class UtilityStationSimulator {
       summary: {
         deviceCount: devices.length,
         tagCount: this.registry.listTags().length,
-        runningEquipment: devices.filter((device) => device.state !== "stopped").length,
+        runningEquipment: devices.filter((device) => device.state !== "stopped" && device.state !== "fault").length,
       },
       devices,
       events: this.registry.events.slice(-80),
     };
   }
+
+  exportSnapshot() {
+    return {
+      schemaVersion: "utility-runtime/1",
+      domain: this.domain,
+      stationId: this.station.id,
+      seconds: this.seconds,
+      scenarioId: this.scenarioId,
+      processQuality: this.processQuality,
+      capabilityAvailability: this.capabilityAvailability,
+      process: { ...this.process },
+      devices: [...this.devices.values()].map((device) => Object.fromEntries(
+        ["id", ...RUNTIME_FIELDS].map((key) => [key, device[key]]),
+      )),
+    };
+  }
+
+  restoreSnapshot(snapshot) {
+    const invalid = () => utilityError("VPLC_SNAPSHOT_INVALID", "Snapshot does not match this utility station or contains invalid runtime data");
+    if (snapshot?.schemaVersion !== "utility-runtime/1" || snapshot.domain !== this.domain || snapshot.stationId !== this.station.id
+      || !Number.isFinite(snapshot.seconds) || snapshot.seconds < 0
+      || !["normal", "INCREASE", "DECREASE", "HOLD", "BAD", "UNAVAILABLE"].includes(snapshot.scenarioId)
+      || !["GOOD", "BAD"].includes(snapshot.processQuality)
+      || !["AVAILABLE", "UNAVAILABLE"].includes(snapshot.capabilityAvailability)
+      || !Array.isArray(snapshot.devices) || snapshot.devices.length !== this.devices.size
+      || new Set(snapshot.devices.map((device) => device?.id)).size !== this.devices.size
+      || !Object.keys(this.process).every((key) => Number.isFinite(snapshot.process?.[key]))) throw invalid();
+    for (const saved of snapshot.devices) {
+      if (!saved || !this.devices.has(saved.id)
+        || !["stopped", "running", "running-unloaded", "running-loaded", "fault"].includes(saved.state)
+        || typeof saved.loaded !== "boolean" || typeof saved.faultActive !== "boolean" || typeof saved.faultLatched !== "boolean"
+        || (saved.faultActive && !saved.faultLatched) || (saved.state === "fault" && !saved.faultLatched)
+        || typeof saved.lastCommand !== "string"
+        || !RUNTIME_FIELDS.filter((key) => !["state", "loaded", "faultActive", "faultLatched", "lastCommand"].includes(key))
+          .every((key) => Number.isFinite(saved[key]))) throw invalid();
+    }
+    this.seconds = snapshot.seconds;
+    this.scenarioId = snapshot.scenarioId;
+    this.processQuality = snapshot.processQuality;
+    this.capabilityAvailability = snapshot.capabilityAvailability;
+    this.process = Object.fromEntries(Object.keys(this.process).map((key) => [key, snapshot.process[key]]));
+    for (const saved of snapshot.devices) {
+      const device = this.devices.get(saved.id);
+      for (const key of RUNTIME_FIELDS) device[key] = saved[key];
+      if (device.faultLatched) stopDevice(device);
+      if (this.domain === "ventilation") this.syncDeviceTags(device);
+    }
+    if (this.domain !== "ventilation") {
+      this.updateDevices(0);
+      this.updateProcess(0);
+    }
+    this.syncInstrumentTags();
+    this.onRuntimeChange?.();
+    return this.getState();
+  }
+}
+
+const RUNTIME_FIELDS = ["state", "loaded", "controlMode", "loadRate", "thermalOutputKw", "motorPowerKw", "frequencyHz", "flow", "differentialPressure", "position", "lastCommand", "faultActive", "faultLatched"];
+
+function stopDevice(device) {
+  device.state = device.faultLatched ? "fault" : "stopped";
+  device.loaded = false;
+  for (const key of ["loadRate", "thermalOutputKw", "motorPowerKw", "frequencyHz", "flow", "differentialPressure", "position"]) device[key] = 0;
 }
 
 function initialProcess(config) {
@@ -488,6 +584,8 @@ function instrumentValues(process, seconds) {
 function createRuntimeDevice(device) {
   return {
     ...device,
+    faultActive: false,
+    faultLatched: false,
     state: "stopped",
     loaded: false,
     controlMode: 1,
@@ -500,12 +598,6 @@ function createRuntimeDevice(device) {
     position: VALVE_TYPES.has(device.deviceTypeCode) ? Number(device.initialPosition ?? 100) : 0,
     lastCommand: "",
   };
-}
-
-function approach(current, target, ratePerSecond, elapsed) {
-  const step = Math.max(0.001, ratePerSecond) * Math.max(1, elapsed);
-  if (current < target) return round(Math.min(target, current + step), 4);
-  return round(Math.max(target, current - step), 4);
 }
 
 function utilityError(code, message) {
